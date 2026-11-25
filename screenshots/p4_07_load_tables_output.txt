@@ -1,0 +1,344 @@
+SQL> 
+SQL> COLUMN pdb      FORMAT A28
+SQL> COLUMN username FORMAT A12
+SQL> SELECT SYS_CONTEXT('USERENV', 'CON_NAME') AS pdb, USER AS username,
+  2  	    TO_CHAR(SYSDATE, 'YYYY-MM-DD HH24:MI:SS') AS run_at
+  3  FROM   dual;
+
+PDB                          USERNAME     RUN_AT                                                                                                                                                        
+---------------------------- ------------ -------------------                                                                                                                                           
+C_28468_BRUCE_PRICEWATCH_DB  BRUCE_ADMIN  2026-11-25 13:12:41                                                                                                                                           
+
+Elapsed: 00:00:00.01
+SQL> 
+SQL> WHENEVER SQLERROR EXIT FAILURE ROLLBACK
+SQL> 
+SQL> -- Re-runnable: empty the tables, children first.
+SQL> DELETE FROM price_alert;
+
+0 rows deleted.
+
+Elapsed: 00:00:00.05
+SQL> DELETE FROM observation_flag;
+
+0 rows deleted.
+
+Elapsed: 00:00:00.02
+SQL> DELETE FROM price_observation;
+
+0 rows deleted.
+
+Elapsed: 00:00:00.05
+SQL> DELETE FROM price_threshold;
+
+0 rows deleted.
+
+Elapsed: 00:00:00.01
+SQL> DELETE FROM exchange_rate;
+
+0 rows deleted.
+
+Elapsed: 00:00:00.01
+SQL> DELETE FROM commodity;
+
+0 rows deleted.
+
+Elapsed: 00:00:00.07
+SQL> DELETE FROM market;
+
+0 rows deleted.
+
+Elapsed: 00:00:00.04
+SQL> DELETE FROM district;
+
+0 rows deleted.
+
+Elapsed: 00:00:00.05
+SQL> DELETE FROM province;
+
+0 rows deleted.
+
+Elapsed: 00:00:00.19
+SQL> DELETE FROM category;
+
+0 rows deleted.
+
+Elapsed: 00:00:00.06
+SQL> DELETE FROM unit;
+
+0 rows deleted.
+
+Elapsed: 00:00:00.09
+SQL> DELETE FROM price_type;
+
+0 rows deleted.
+
+Elapsed: 00:00:00.04
+SQL> DELETE FROM price_flag;
+
+0 rows deleted.
+
+Elapsed: 00:00:00.05
+SQL> 
+SQL> -- ---------------------------------------------------------------------------
+SQL> -- Level 1 parents: no foreign keys
+SQL> -- ---------------------------------------------------------------------------
+SQL> INSERT INTO province (province_id, province_name)
+  2  SELECT ROW_NUMBER() OVER (ORDER BY name), name
+  3  FROM  (SELECT admin1 AS name FROM stg_markets_clean
+  4  	    UNION SELECT admin1 FROM stg_prices_clean);
+
+5 rows created.
+
+Elapsed: 00:00:00.22
+SQL> 
+SQL> INSERT INTO category (category_id, category_name)
+  2  SELECT ROW_NUMBER() OVER (ORDER BY category), category
+  3  FROM  (SELECT DISTINCT category FROM stg_prices_clean);
+
+8 rows created.
+
+Elapsed: 00:00:00.10
+SQL> 
+SQL> INSERT INTO unit (unit_id, unit_name)
+  2  SELECT ROW_NUMBER() OVER (ORDER BY unit), unit
+  3  FROM  (SELECT DISTINCT unit FROM stg_prices_clean);
+
+4 rows created.
+
+Elapsed: 00:00:00.10
+SQL> 
+SQL> INSERT INTO price_type (price_type_id, price_type_name)
+  2  SELECT ROW_NUMBER() OVER (ORDER BY pricetype), pricetype
+  3  FROM  (SELECT DISTINCT pricetype FROM stg_prices_clean);
+
+2 rows created.
+
+Elapsed: 00:00:00.10
+SQL> 
+SQL> -- The two flag values come from splitting "actual,aggregate".
+SQL> INSERT INTO price_flag (flag_id, flag_name) VALUES (1, 'actual');
+
+1 row created.
+
+Elapsed: 00:00:00.03
+SQL> INSERT INTO price_flag (flag_id, flag_name) VALUES (2, 'aggregate');
+
+1 row created.
+
+Elapsed: 00:00:00.01
+SQL> 
+SQL> -- One RWF/USD rate per month: the median of price / usdprice in the raw file.
+SQL> INSERT INTO exchange_rate (rate_month, rwf_per_usd)
+  2  SELECT obs_month, ROUND(MEDIAN(price_n / usdprice_n), 2)
+  3  FROM   stg_prices_clean
+  4  WHERE  usdprice_n > 0
+  5  GROUP  BY obs_month;
+
+295 rows created.
+
+Elapsed: 00:00:00.62
+SQL> 
+SQL> -- ---------------------------------------------------------------------------
+SQL> -- Level 2
+SQL> -- ---------------------------------------------------------------------------
+SQL> INSERT INTO district (district_id, district_name, province_id)
+  2  SELECT ROW_NUMBER() OVER (ORDER BY d.name), d.name, p.province_id
+  3  FROM  (SELECT admin2 AS name, MIN(admin1) AS province
+  4  	    FROM  (SELECT admin2, admin1 FROM stg_markets_clean WHERE admin2 IS NOT NULL
+  5  		   UNION SELECT admin2, admin1 FROM stg_prices_clean)
+  6  	    GROUP BY admin2) d
+  7  JOIN   province p ON p.province_name = d.province;
+
+30 rows created.
+
+Elapsed: 00:00:00.23
+SQL> 
+SQL> INSERT INTO commodity (commodity_id, commodity_name, category_id, unit_id)
+  2  SELECT s.commodity_id_n, s.commodity, c.category_id, u.unit_id
+  3  FROM  (SELECT DISTINCT commodity_id_n, commodity, category, unit FROM stg_prices_clean) s
+  4  JOIN   category c ON c.category_name = s.category
+  5  JOIN   unit     u ON u.unit_name	  = s.unit;
+
+65 rows created.
+
+Elapsed: 00:00:00.30
+SQL> 
+SQL> -- ---------------------------------------------------------------------------
+SQL> -- Level 3: all 320 markets (211 have no prices yet); Hepfu keeps district NULL
+SQL> -- ---------------------------------------------------------------------------
+SQL> INSERT INTO market (market_id, market_name, district_id, latitude, longitude)
+  2  SELECT m.market_id_n, m.market, d.district_id, m.latitude_n, m.longitude_n
+  3  FROM   stg_markets_clean m
+  4  LEFT   JOIN district d ON d.district_name = m.admin2;
+
+320 rows created.
+
+Elapsed: 00:00:00.05
+SQL> 
+SQL> INSERT INTO price_threshold (commodity_id, max_increase_pct)
+  2  SELECT commodity_id,
+  3  	    CASE WHEN commodity_name IN ('Maize', 'Beans (dry)', 'Rice (local)', 'Potatoes (Irish)', 'Cassava flour')
+  4  		 THEN 20   -- staple foods: alert earlier
+  5  		 ELSE 25 END
+  6  FROM   commodity;
+
+65 rows created.
+
+Elapsed: 00:00:00.03
+SQL> 
+SQL> -- ---------------------------------------------------------------------------
+SQL> -- Level 4: price observations (157,793), then their flags
+SQL> -- ---------------------------------------------------------------------------
+SQL> INSERT /*+ APPEND */ INTO price_observation
+  2  	    (observation_id, market_id, commodity_id, price_type_id, obs_month, price_rwf, entered_by)
+  3  SELECT s.line_no - 1, s.market_id_n, s.commodity_id_n, t.price_type_id, s.obs_month, s.price_n, 'WFP_LOAD'
+  4  FROM   stg_prices_clean s
+  5  JOIN   price_type t ON t.price_type_name = s.pricetype;
+
+157793 rows created.
+
+Elapsed: 00:00:12.30
+SQL> COMMIT;
+
+Commit complete.
+
+Elapsed: 00:00:00.00
+SQL> 
+SQL> -- "actual,aggregate" becomes two junction rows.
+SQL> INSERT /*+ APPEND */ INTO observation_flag (observation_id, flag_id)
+  2  SELECT s.line_no - 1, f.flag_id
+  3  FROM   stg_prices_clean s
+  4  JOIN   price_flag f ON INSTR(',' || s.priceflag || ',', ',' || f.flag_name || ',') > 0;
+
+164313 rows created.
+
+Elapsed: 00:00:04.24
+SQL> COMMIT;
+
+Commit complete.
+
+Elapsed: 00:00:00.00
+SQL> 
+SQL> -- ---------------------------------------------------------------------------
+SQL> -- Move identity columns past the loaded ids
+SQL> -- ---------------------------------------------------------------------------
+SQL> ALTER TABLE province	   MODIFY province_id	 GENERATED BY DEFAULT AS IDENTITY (START WITH LIMIT VALUE);
+
+Table altered.
+
+Elapsed: 00:00:00.38
+SQL> ALTER TABLE district	   MODIFY district_id	 GENERATED BY DEFAULT AS IDENTITY (START WITH LIMIT VALUE);
+
+Table altered.
+
+Elapsed: 00:00:00.05
+SQL> ALTER TABLE category	   MODIFY category_id	 GENERATED BY DEFAULT AS IDENTITY (START WITH LIMIT VALUE);
+
+Table altered.
+
+Elapsed: 00:00:00.04
+SQL> ALTER TABLE unit		   MODIFY unit_id	 GENERATED BY DEFAULT AS IDENTITY (START WITH LIMIT VALUE);
+
+Table altered.
+
+Elapsed: 00:00:00.01
+SQL> ALTER TABLE price_type	   MODIFY price_type_id  GENERATED BY DEFAULT AS IDENTITY (START WITH LIMIT VALUE);
+
+Table altered.
+
+Elapsed: 00:00:00.03
+SQL> ALTER TABLE price_flag	   MODIFY flag_id	 GENERATED BY DEFAULT AS IDENTITY (START WITH LIMIT VALUE);
+
+Table altered.
+
+Elapsed: 00:00:00.05
+SQL> ALTER TABLE price_observation MODIFY observation_id GENERATED BY DEFAULT AS IDENTITY (START WITH LIMIT VALUE);
+
+Table altered.
+
+Elapsed: 00:00:00.05
+SQL> 
+SQL> -- Fresh optimizer statistics for the plans in 03_indexes.sql
+SQL> BEGIN
+  2    DBMS_STATS.GATHER_SCHEMA_STATS(ownname => USER);
+  3  END;
+  4  /
+
+PL/SQL procedure successfully completed.
+
+Elapsed: 00:00:12.92
+SQL> 
+SQL> WHENEVER SQLERROR CONTINUE
+SQL> SET TIMING OFF
+SQL> 
+SQL> -- Row counts per table (parents first)
+SQL> SELECT 'PROVINCE' AS table_name, COUNT(*) AS row_count FROM province UNION ALL
+  2  SELECT 'DISTRICT', 	 COUNT(*) FROM district 	 UNION ALL
+  3  SELECT 'MARKET',		 COUNT(*) FROM market		 UNION ALL
+  4  SELECT 'CATEGORY', 	 COUNT(*) FROM category 	 UNION ALL
+  5  SELECT 'UNIT',		 COUNT(*) FROM unit		 UNION ALL
+  6  SELECT 'COMMODITY',	 COUNT(*) FROM commodity	 UNION ALL
+  7  SELECT 'PRICE_TYPE',	 COUNT(*) FROM price_type	 UNION ALL
+  8  SELECT 'PRICE_FLAG',	 COUNT(*) FROM price_flag	 UNION ALL
+  9  SELECT 'EXCHANGE_RATE',	 COUNT(*) FROM exchange_rate	 UNION ALL
+ 10  SELECT 'PRICE_THRESHOLD',	 COUNT(*) FROM price_threshold	 UNION ALL
+ 11  SELECT 'PRICE_OBSERVATION', COUNT(*) FROM price_observation UNION ALL
+ 12  SELECT 'OBSERVATION_FLAG',  COUNT(*) FROM observation_flag  UNION ALL
+ 13  SELECT 'PRICE_ALERT',	 COUNT(*) FROM price_alert	 UNION ALL
+ 14  SELECT 'AUDIT_LOG',	 COUNT(*) FROM audit_log;
+
+TABLE_NAME         ROW_COUNT                                                                                                                                                                            
+----------------- ----------                                                                                                                                                                            
+PROVINCE                   5                                                                                                                                                                            
+DISTRICT                  30                                                                                                                                                                            
+MARKET                   320                                                                                                                                                                            
+CATEGORY                   8                                                                                                                                                                            
+UNIT                       4                                                                                                                                                                            
+COMMODITY                 65                                                                                                                                                                            
+PRICE_TYPE                 2                                                                                                                                                                            
+PRICE_FLAG                 2                                                                                                                                                                            
+EXCHANGE_RATE            295                                                                                                                                                                            
+PRICE_THRESHOLD           65                                                                                                                                                                            
+PRICE_OBSERVATION     157793                                                                                                                                                                            
+OBSERVATION_FLAG      164313                                                                                                                                                                            
+PRICE_ALERT                0                                                                                                                                                                            
+AUDIT_LOG                  0                                                                                                                                                                            
+
+14 rows selected.
+
+SQL> 
+SQL> -- The ids match Phase II (Eastern Province = 1, Gatsibo = 5, Rubavu = 25,
+SQL> -- cereals and tubers = 1, KG = 1, Retail = 1, actual = 1)
+SQL> COLUMN district_name FORMAT A12
+SQL> COLUMN province_name FORMAT A18
+SQL> SELECT d.district_id, d.district_name, p.province_id, p.province_name
+  2  FROM   district d JOIN province p ON p.province_id = d.province_id
+  3  WHERE  d.district_name IN ('Gatsibo', 'Rubavu');
+
+DISTRICT_ID DISTRICT_NAM PROVINCE_ID PROVINCE_NAME                                                                                                                                                      
+----------- ------------ ----------- ------------------                                                                                                                                                 
+          5 Gatsibo                1 Eastern Province                                                                                                                                                   
+         25 Rubavu                 5 Western Province                                                                                                                                                   
+
+SQL> 
+SQL> -- Raw line 152726 is observation 152725, with both of its flags
+SQL> COLUMN market_name    FORMAT A10
+SQL> COLUMN commodity_name FORMAT A10
+SQL> COLUMN flags	   FORMAT A20
+SQL> SELECT o.observation_id, m.market_name, c.commodity_name, o.obs_month, o.price_rwf,
+  2  	    LISTAGG(f.flag_name, ',') WITHIN GROUP (ORDER BY f.flag_id) AS flags
+  3  FROM   price_observation o
+  4  JOIN   market m	       ON m.market_id = o.market_id
+  5  JOIN   commodity c        ON c.commodity_id = o.commodity_id
+  6  JOIN   observation_flag x ON x.observation_id = o.observation_id
+  7  JOIN   price_flag f       ON f.flag_id = x.flag_id
+  8  WHERE  o.observation_id = 152725
+  9  GROUP  BY o.observation_id, m.market_name, c.commodity_name, o.obs_month, o.price_rwf;
+
+OBSERVATION_ID MARKET_NAM COMMODITY_ OBS_MONTH  PRICE_RWF FLAGS                                                                                                                                         
+-------------- ---------- ---------- --------- ---------- --------------------                                                                                                                          
+        152725 Mugera     Maize      01-JAN-25     433.33 actual,aggregate                                                                                                                              
+
+SQL> 
+SQL> SPOOL OFF

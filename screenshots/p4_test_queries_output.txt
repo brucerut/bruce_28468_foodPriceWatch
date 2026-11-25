@@ -1,0 +1,245 @@
+SQL> 
+SQL> COLUMN pdb      FORMAT A28
+SQL> COLUMN username FORMAT A12
+SQL> SELECT SYS_CONTEXT('USERENV', 'CON_NAME') AS pdb, USER AS username,
+  2  	    TO_CHAR(SYSDATE, 'YYYY-MM-DD HH24:MI:SS') AS run_at
+  3  FROM   dual;
+
+PDB                          USERNAME     RUN_AT                                                                                                                                                        
+---------------------------- ------------ -------------------                                                                                                                                           
+C_28468_BRUCE_PRICEWATCH_DB  BRUCE_ADMIN  2026-11-25 13:13:23                                                                                                                                           
+
+SQL> 
+SQL> COLUMN province_name  FORMAT A18
+SQL> COLUMN district_name  FORMAT A12
+SQL> COLUMN market_name    FORMAT A18
+SQL> COLUMN category_name  FORMAT A22
+SQL> COLUMN commodity_name FORMAT A24
+SQL> 
+SQL> -- ---------------------------------------------------------------------------
+SQL> -- Q1. JOIN: the 10 most expensive retail items in Kigali City in the latest
+SQL> --     month that has Kigali prices
+SQL> -- ---------------------------------------------------------------------------
+SQL> SELECT m.market_name, k.commodity_name, u.unit_name, o.price_rwf
+  2  FROM   price_observation o
+  3  JOIN   market m	ON m.market_id = o.market_id
+  4  JOIN   district d	ON d.district_id = m.district_id
+  5  JOIN   province p	ON p.province_id = d.province_id
+  6  JOIN   commodity k ON k.commodity_id = o.commodity_id
+  7  JOIN   unit u	ON u.unit_id = k.unit_id
+  8  WHERE  p.province_name = 'Kigali City' AND o.price_type_id = 1
+  9  AND    o.obs_month = (SELECT MAX(o2.obs_month) FROM price_observation o2
+ 10  			   JOIN market m2 ON m2.market_id = o2.market_id
+ 11  			   JOIN district d2 ON d2.district_id = m2.district_id
+ 12  			   WHERE d2.province_id = p.province_id)
+ 13  ORDER  BY o.price_rwf DESC
+ 14  FETCH FIRST 10 ROWS ONLY;
+
+MARKET_NAME        COMMODITY_NAME           UNIT_NAME   PRICE_RWF                                                                                                                                       
+------------------ ------------------------ ---------- ----------                                                                                                                                       
+Mulindi            Meat (beef)              KG               7000                                                                                                                                       
+Mulindi            Oil                      L                2750                                                                                                                                       
+Mulindi            Sugar                    KG            1633.33                                                                                                                                       
+Mulindi            Rice (imported, Tanzania KG               1500                                                                                                                                       
+                   n)                                                                                                                                                                                   
+                                                                                                                                                                                                        
+Mulindi            Rice (imported)          KG               1375                                                                                                                                       
+Mulindi            Rice (local)             KG               1300                                                                                                                                       
+Mulindi            Rice (long grain, high q KG               1300                                                                                                                                       
+                   uality, local)                                                                                                                                                                       
+                                                                                                                                                                                                        
+Mulindi            Maize flour              KG             983.34                                                                                                                                       
+Mulindi            Sorghum                  KG                750                                                                                                                                       
+Mulindi            Cassava flour            KG             733.33                                                                                                                                       
+
+10 rows selected.
+
+SQL> 
+SQL> -- ---------------------------------------------------------------------------
+SQL> -- Q2. GROUP BY + HAVING: categories with more than 10,000 prices, with their
+SQL> --     number of commodities and markets
+SQL> -- ---------------------------------------------------------------------------
+SQL> SELECT c.category_name,
+  2  	    COUNT(DISTINCT k.commodity_id) AS commodities,
+  3  	    COUNT(DISTINCT o.market_id)    AS markets,
+  4  	    COUNT(*)			   AS prices
+  5  FROM   price_observation o
+  6  JOIN   commodity k ON k.commodity_id = o.commodity_id
+  7  JOIN   category c	ON c.category_id = k.category_id
+  8  GROUP  BY c.category_name
+  9  HAVING COUNT(*) > 10000
+ 10  ORDER  BY prices DESC;
+
+CATEGORY_NAME          COMMODITIES    MARKETS     PRICES                                                                                                                                                
+---------------------- ----------- ---------- ----------                                                                                                                                                
+cereals and tubers              18        109      64550                                                                                                                                                
+vegetables and fruits           25        102      51832                                                                                                                                                
+meat, fish and eggs             11         98      15837                                                                                                                                                
+pulses and nuts                  5        109      12327                                                                                                                                                
+
+SQL> 
+SQL> -- ---------------------------------------------------------------------------
+SQL> -- Q3. GROUP BY per year: how many prices WFP collected (shows the uneven coverage)
+SQL> -- ---------------------------------------------------------------------------
+SQL> SELECT EXTRACT(YEAR FROM obs_month) AS year, COUNT(*) AS prices, COUNT(DISTINCT market_id) AS markets
+  2  FROM   price_observation
+  3  GROUP  BY EXTRACT(YEAR FROM obs_month)
+  4  ORDER  BY year;
+
+      YEAR     PRICES    MARKETS                                                                                                                                                                        
+---------- ---------- ----------                                                                                                                                                                        
+      2000         24          1                                                                                                                                                                        
+      2001         16          1                                                                                                                                                                        
+      2002          4          1                                                                                                                                                                        
+      2003         24          1                                                                                                                                                                        
+      2004         12          1                                                                                                                                                                        
+      2005         10          1                                                                                                                                                                        
+      2006         36          1                                                                                                                                                                        
+      2007         36          1                                                                                                                                                                        
+      2008       4165         46                                                                                                                                                                        
+      2009       4194         37                                                                                                                                                                        
+      2010       5197         51                                                                                                                                                                        
+      2011      11151         57                                                                                                                                                                        
+      2012      18882         72                                                                                                                                                                        
+      2013      23026         64                                                                                                                                                                        
+      2014      24847         63                                                                                                                                                                        
+      2015      27275         63                                                                                                                                                                        
+      2016        610         14                                                                                                                                                                        
+      2017       2435         22                                                                                                                                                                        
+      2018       4366         31                                                                                                                                                                        
+      2019       4775         31                                                                                                                                                                        
+      2020       4711         35                                                                                                                                                                        
+      2021       3930         31                                                                                                                                                                        
+      2022       3209         26                                                                                                                                                                        
+      2023       3738         29                                                                                                                                                                        
+      2024       4206         32                                                                                                                                                                        
+      2025       4232         32                                                                                                                                                                        
+      2026       2682         27                                                                                                                                                                        
+
+27 rows selected.
+
+SQL> 
+SQL> -- ---------------------------------------------------------------------------
+SQL> -- Q4. Subquery (IN): staple commodities that have a 20 % alert threshold
+SQL> -- ---------------------------------------------------------------------------
+SQL> SELECT k.commodity_name, t.max_increase_pct
+  2  FROM   commodity k JOIN price_threshold t ON t.commodity_id = k.commodity_id
+  3  WHERE  k.commodity_id IN (SELECT commodity_id FROM price_threshold WHERE max_increase_pct = 20)
+  4  ORDER  BY k.commodity_name;
+
+COMMODITY_NAME           MAX_INCREASE_PCT                                                                                                                                                               
+------------------------ ----------------                                                                                                                                                               
+Beans (dry)                            20                                                                                                                                                               
+Cassava flour                          20                                                                                                                                                               
+Maize                                  20                                                                                                                                                               
+Potatoes (Irish)                       20                                                                                                                                                               
+Rice (local)                           20                                                                                                                                                               
+
+SQL> 
+SQL> -- ---------------------------------------------------------------------------
+SQL> -- Q5. Correlated subquery: each district's most expensive market for retail
+SQL> --     Maize in 2025 (average over the year)
+SQL> -- ---------------------------------------------------------------------------
+SQL> SELECT d.district_name, m.market_name, ROUND(AVG(o.price_rwf), 2) AS avg_maize_2025
+  2  FROM   price_observation o
+  3  JOIN   market m   ON m.market_id = o.market_id
+  4  JOIN   district d ON d.district_id = m.district_id
+  5  WHERE  o.commodity_id = 51 AND o.price_type_id = 1
+  6  AND    o.obs_month BETWEEN DATE '2025-01-01' AND DATE '2025-12-01'
+  7  GROUP  BY d.district_name, m.market_name, d.district_id
+  8  HAVING AVG(o.price_rwf) = (
+  9  	      SELECT MAX(AVG(o2.price_rwf))
+ 10  	      FROM   price_observation o2 JOIN market m2 ON m2.market_id = o2.market_id
+ 11  	      WHERE  m2.district_id = d.district_id AND o2.commodity_id = 51 AND o2.price_type_id = 1
+ 12  	      AND    o2.obs_month BETWEEN DATE '2025-01-01' AND DATE '2025-12-01'
+ 13  	      GROUP  BY o2.market_id)
+ 14  ORDER  BY avg_maize_2025 DESC
+ 15  FETCH FIRST 10 ROWS ONLY;
+
+DISTRICT_NAM MARKET_NAME        AVG_MAIZE_2025                                                                                                                                                          
+------------ ------------------ --------------                                                                                                                                                          
+Kirehe       Kabeza                     628.57                                                                                                                                                          
+Gisagara     Mugombwa (Camp)               621                                                                                                                                                          
+Nyamagabe    Kigeme (Camp)              615.73                                                                                                                                                          
+Karongi      Kiziba (Camp)              603.99                                                                                                                                                          
+Nyarugenge   Mulindi                     562.5                                                                                                                                                          
+Gatsibo      Nyabiheke (Camp)            547.4                                                                                                                                                          
+
+6 rows selected.
+
+SQL> 
+SQL> -- ---------------------------------------------------------------------------
+SQL> -- Q6. Subquery in FROM + analytic LAG: month-on-month increases above the
+SQL> --     commodity's threshold in July and August 2026 (the rule Phase V automates)
+SQL> -- ---------------------------------------------------------------------------
+SQL> SELECT m.market_name, k.commodity_name, x.obs_month, x.previous_price, x.price_rwf,
+  2  	    x.pct_change, t.max_increase_pct AS threshold_pct
+  3  FROM  (SELECT o.market_id, o.commodity_id, o.obs_month, o.price_rwf,
+  4  		   LAG(o.price_rwf) OVER (PARTITION BY o.market_id, o.commodity_id, o.price_type_id
+  5  					  ORDER BY o.obs_month) AS previous_price,
+  6  		   ROUND(100 * (o.price_rwf / LAG(o.price_rwf) OVER (PARTITION BY o.market_id, o.commodity_id, o.price_type_id
+  7  								     ORDER BY o.obs_month) - 1), 2) AS pct_change
+  8  	    FROM   price_observation o
+  9  	    WHERE  o.obs_month >= DATE '2026-06-01') x
+ 10  JOIN   price_threshold t ON t.commodity_id = x.commodity_id
+ 11  JOIN   market m	      ON m.market_id = x.market_id
+ 12  JOIN   commodity k       ON k.commodity_id = x.commodity_id
+ 13  WHERE  x.obs_month >= DATE '2026-07-01' AND x.pct_change > t.max_increase_pct
+ 14  ORDER  BY x.pct_change DESC
+ 15  FETCH FIRST 10 ROWS ONLY;
+
+MARKET_NAME        COMMODITY_NAME           OBS_MONTH  PREVIOUS_PRICE  PRICE_RWF PCT_CHANGE THRESHOLD_PCT                                                                                               
+------------------ ------------------------ ---------- -------------- ---------- ---------- -------------                                                                                               
+Kabeza             Cassava                  2026-07-01            500       1000        100            25                                                                                               
+Kivuruga           Potatoes                 2026-07-01            200        400        100            25                                                                                               
+Gasarenda          Fish (dry)               2026-07-01           3550       7000      97.18            25                                                                                               
+Mahama (Camp)      Potatoes (Irish)         2026-07-01         442.86        725      63.71            20                                                                                               
+Kabeza             Cabbage                  2026-07-01            250        400         60            25                                                                                               
+Mubuga             Cassava leaves           2026-07-01            500        800         60            25                                                                                               
+Mahama (Camp)      Cassava                  2026-07-01            500        750         50            25                                                                                               
+Mahama (Camp)      Cassava leaves           2026-07-01            300        450         50            25                                                                                               
+Bubare             Fish (dry)               2026-07-01           3500       5000      42.86            25                                                                                               
+Gatore             Cassava flour            2026-07-01            700       1000      42.86            20                                                                                               
+
+10 rows selected.
+
+SQL> 
+SQL> -- ---------------------------------------------------------------------------
+SQL> -- Q7. Views: the reporting view (Gisenyi now shows district Rubavu) and the
+SQL> --     monthly summary (Beans (dry), retail, 2026)
+SQL> -- ---------------------------------------------------------------------------
+SQL> SELECT obs_month, province_name, district_name, market_name, commodity_name, price_rwf, price_usd
+  2  FROM   vw_price_report
+  3  WHERE  market_name = 'Gisenyi' AND obs_month = (SELECT MAX(obs_month) FROM price_observation WHERE market_id = 1063)
+  4  ORDER  BY commodity_name
+  5  FETCH FIRST 5 ROWS ONLY;
+
+OBS_MONTH  PROVINCE_NAME      DISTRICT_NAM MARKET_NAME        COMMODITY_NAME            PRICE_RWF  PRICE_USD                                                                                            
+---------- ------------------ ------------ ------------------ ------------------------ ---------- ----------                                                                                            
+2015-12-01 Western Province   Rubavu       Gisenyi            Apples (red)                   2080       2.76                                                                                            
+2015-12-01 Western Province   Rubavu       Gisenyi            Avocados                        300         .4                                                                                            
+2015-12-01 Western Province   Rubavu       Gisenyi            Bananas                         200        .27                                                                                            
+2015-12-01 Western Province   Rubavu       Gisenyi            Beans (dry)                   586.6        .78                                                                                            
+2015-12-01 Western Province   Rubavu       Gisenyi            Beans (fresh)                 706.6        .94                                                                                            
+
+SQL> 
+SQL> SELECT obs_month, markets_reporting, avg_price_rwf, min_price_rwf, max_price_rwf
+  2  FROM   vw_monthly_commodity_summary
+  3  WHERE  commodity_name = 'Beans (dry)' AND price_type_name = 'Retail' AND obs_month >= DATE '2026-01-01'
+  4  ORDER  BY obs_month;
+
+OBS_MONTH  MARKETS_REPORTING AVG_PRICE_RWF MIN_PRICE_RWF MAX_PRICE_RWF                                                                                                                                  
+---------- ----------------- ------------- ------------- -------------                                                                                                                                  
+2026-01-01                20        738.56           550          1000                                                                                                                                  
+2026-02-01                23        817.68           600          1200                                                                                                                                  
+2026-03-01                24        852.98           575          1200                                                                                                                                  
+2026-04-01                25        963.25           750          1300                                                                                                                                  
+2026-05-01                21        938.25        666.67          1200                                                                                                                                  
+2026-06-01                22        888.55           650       1247.78                                                                                                                                  
+2026-07-01                23        904.69           700          1200                                                                                                                                  
+2026-08-01                17        925.16           700          1200                                                                                                                                  
+
+8 rows selected.
+
+SQL> 
+SQL> SPOOL OFF

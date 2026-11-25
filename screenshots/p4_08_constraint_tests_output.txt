@@ -1,0 +1,418 @@
+SQL> 
+SQL> COLUMN pdb      FORMAT A28
+SQL> COLUMN username FORMAT A12
+SQL> SELECT SYS_CONTEXT('USERENV', 'CON_NAME') AS pdb, USER AS username,
+  2  	    TO_CHAR(SYSDATE, 'YYYY-MM-DD HH24:MI:SS') AS run_at
+  3  FROM   dual;
+
+PDB                          USERNAME     RUN_AT                                                                                                                                                        
+---------------------------- ------------ -------------------                                                                                                                                           
+C_28468_BRUCE_PRICEWATCH_DB  BRUCE_ADMIN  2026-11-25 13:13:19                                                                                                                                           
+
+SQL> 
+SQL> WHENEVER SQLERROR CONTINUE
+SQL> 
+SQL> -- ===========================================================================
+SQL> -- 1. PRIMARY KEY	(MUST FAIL: ORA-00001 ... PK_PROVINCE)
+SQL> --    province_id 1 already belongs to Eastern Province.
+SQL> -- ===========================================================================
+SQL> INSERT INTO province (province_id, province_name) VALUES (1, 'Test Province');
+INSERT INTO province (province_id, province_name) VALUES (1, 'Test Province')
+*
+ERROR at line 1:
+ORA-00001: unique constraint (BRUCE_ADMIN.PK_PROVINCE) violated 
+
+
+SQL> 
+SQL> -- ===========================================================================
+SQL> -- 2. UNIQUE  (MUST FAIL: ORA-00001 ... UQ_PROVINCE_PROVINCE_NAME)
+SQL> --    A second province called "Eastern Province".
+SQL> -- ===========================================================================
+SQL> INSERT INTO province (province_name) VALUES ('Eastern Province');
+INSERT INTO province (province_name) VALUES ('Eastern Province')
+*
+ERROR at line 1:
+ORA-00001: unique constraint (BRUCE_ADMIN.UQ_PROVINCE_PROVINCE_NAME) violated 
+
+
+SQL> 
+SQL> --    Composite unique key (MUST FAIL: ORA-00001 ... UQ_PRICE_OBSERVATION_...)
+SQL> --    A second retail Maize price for Mugera in January 2025.
+SQL> INSERT INTO price_observation (market_id, commodity_id, price_type_id, obs_month, price_rwf)
+  2  VALUES (2374, 51, 1, DATE '2025-01-01', 500);
+INSERT INTO price_observation (market_id, commodity_id, price_type_id, obs_month, price_rwf)
+*
+ERROR at line 1:
+ORA-00001: unique constraint (BRUCE_ADMIN.UQ_PRICE_OBSERVATION_MARKET_COMMODITY_TYPE_MONTH) violated 
+
+
+SQL> 
+SQL> -- ===========================================================================
+SQL> -- 3. FOREIGN KEY	(MUST FAIL: ORA-02291 ... FK_PRICE_OBSERVATION_MARKET)
+SQL> --    Market 999999 does not exist.
+SQL> -- ===========================================================================
+SQL> INSERT INTO price_observation (market_id, commodity_id, price_type_id, obs_month, price_rwf)
+  2  VALUES (999999, 51, 1, DATE '2026-09-01', 500);
+INSERT INTO price_observation (market_id, commodity_id, price_type_id, obs_month, price_rwf)
+*
+ERROR at line 1:
+ORA-02291: integrity constraint (BRUCE_ADMIN.FK_PRICE_OBSERVATION_MARKET) violated - parent key not found 
+
+
+SQL> 
+SQL> --    (MUST FAIL: ORA-02291 ... FK_COMMODITY_CATEGORY) category 99 does not exist.
+SQL> INSERT INTO commodity (commodity_id, commodity_name, category_id, unit_id)
+  2  VALUES (99999, 'Test commodity', 99, 1);
+INSERT INTO commodity (commodity_id, commodity_name, category_id, unit_id)
+*
+ERROR at line 1:
+ORA-02291: integrity constraint (BRUCE_ADMIN.FK_COMMODITY_CATEGORY) violated - parent key not found 
+
+
+SQL> 
+SQL> -- ===========================================================================
+SQL> -- 4. NOT NULL  (MUST FAIL: ORA-01400 cannot insert NULL into MARKET.MARKET_NAME)
+SQL> -- ===========================================================================
+SQL> INSERT INTO market (market_id, market_name, district_id, latitude, longitude)
+  2  VALUES (99999, NULL, 5, -1.6, 30.28);
+VALUES (99999, NULL, 5, -1.6, 30.28)
+               *
+ERROR at line 2:
+ORA-01400: cannot insert NULL into ("BRUCE_ADMIN"."MARKET"."MARKET_NAME") 
+
+
+SQL> 
+SQL> -- ===========================================================================
+SQL> -- 5. CHECK constraints (each MUST FAIL: ORA-02290 check constraint violated)
+SQL> -- ===========================================================================
+SQL> -- price must be greater than 0		   -> CK_PRICE_OBSERVATION_PRICE_RWF
+SQL> INSERT INTO price_observation (market_id, commodity_id, price_type_id, obs_month, price_rwf)
+  2  VALUES (2374, 51, 1, DATE '2026-09-01', 0);
+INSERT INTO price_observation (market_id, commodity_id, price_type_id, obs_month, price_rwf)
+*
+ERROR at line 1:
+ORA-02290: check constraint (BRUCE_ADMIN.CK_PRICE_OBSERVATION_PRICE_RWF) violated 
+
+
+SQL> 
+SQL> -- a month is stored as its first day	   -> CK_PRICE_OBSERVATION_OBS_MONTH
+SQL> INSERT INTO price_observation (market_id, commodity_id, price_type_id, obs_month, price_rwf)
+  2  VALUES (2374, 51, 1, DATE '2026-09-15', 450);
+INSERT INTO price_observation (market_id, commodity_id, price_type_id, obs_month, price_rwf)
+*
+ERROR at line 1:
+ORA-02290: check constraint (BRUCE_ADMIN.CK_PRICE_OBSERVATION_OBS_MONTH) violated 
+
+
+SQL> 
+SQL> -- coordinates must be inside Rwanda (latitude 0.35 is north of the equator) -> CK_MARKET_LATITUDE
+SQL> INSERT INTO market (market_id, market_name, district_id, latitude, longitude)
+  2  VALUES (99999, 'Outside test', 5, 0.35, 30.28);
+INSERT INTO market (market_id, market_name, district_id, latitude, longitude)
+*
+ERROR at line 1:
+ORA-02290: check constraint (BRUCE_ADMIN.CK_MARKET_LATITUDE) violated 
+
+
+SQL> 
+SQL> -- only known price types			   -> CK_PRICE_TYPE_PRICE_TYPE_NAME
+SQL> INSERT INTO price_type (price_type_name) VALUES ('Farmgate');
+INSERT INTO price_type (price_type_name) VALUES ('Farmgate')
+*
+ERROR at line 1:
+ORA-02290: check constraint (BRUCE_ADMIN.CK_PRICE_TYPE_PRICE_TYPE_NAME) violated 
+
+
+SQL> 
+SQL> -- threshold between 1 and 500 %		   -> CK_PRICE_THRESHOLD_MAX_INCREASE_PCT
+SQL> UPDATE price_threshold SET max_increase_pct = 0 WHERE commodity_id = 51;
+UPDATE price_threshold SET max_increase_pct = 0 WHERE commodity_id = 51
+*
+ERROR at line 1:
+ORA-02290: check constraint (BRUCE_ADMIN.CK_PRICE_THRESHOLD_MAX_INCREASE_PCT) violated 
+
+
+SQL> 
+SQL> -- alert status must be a known value	   -> CK_PRICE_ALERT_STATUS
+SQL> INSERT INTO price_alert (observation_id, previous_price_rwf, pct_change, threshold_pct, status)
+  2  VALUES (152725, 571.25, -24.14, 20, 'DONE');
+INSERT INTO price_alert (observation_id, previous_price_rwf, pct_change, threshold_pct, status)
+*
+ERROR at line 1:
+ORA-02290: check constraint (BRUCE_ADMIN.CK_PRICE_ALERT_STATUS) violated 
+
+
+SQL> 
+SQL> -- a CLOSED alert needs a closing time	   -> CK_PRICE_ALERT_CLOSED_AT
+SQL> INSERT INTO price_alert (observation_id, previous_price_rwf, pct_change, threshold_pct, status, closed_at)
+  2  VALUES (152725, 571.25, -24.14, 20, 'CLOSED', NULL);
+INSERT INTO price_alert (observation_id, previous_price_rwf, pct_change, threshold_pct, status, closed_at)
+*
+ERROR at line 1:
+ORA-02290: check constraint (BRUCE_ADMIN.CK_PRICE_ALERT_CLOSED_AT) violated 
+
+
+SQL> 
+SQL> -- audit actions are a fixed list		   -> CK_AUDIT_LOG_ACTION
+SQL> INSERT INTO audit_log (table_name, record_id, action) VALUES ('PRICE_OBSERVATION', '1', 'TRUNCATE');
+INSERT INTO audit_log (table_name, record_id, action) VALUES ('PRICE_OBSERVATION', '1', 'TRUNCATE')
+*
+ERROR at line 1:
+ORA-02290: check constraint (BRUCE_ADMIN.CK_AUDIT_LOG_ACTION) violated 
+
+
+SQL> 
+SQL> -- ===========================================================================
+SQL> -- 6. DEFAULT  (MUST SUCCEED: the defaults fill the columns we leave out)
+SQL> -- ===========================================================================
+SQL> INSERT INTO price_observation (market_id, commodity_id, price_type_id, obs_month, price_rwf)
+  2  VALUES (2374, 51, 1, DATE '2026-09-01', 450);
+
+1 row created.
+
+SQL> 
+SQL> COLUMN entered_by FORMAT A12
+SQL> SELECT observation_id, obs_month, price_rwf, entered_by,
+  2  	    TO_CHAR(entered_at, 'YYYY-MM-DD HH24:MI:SS') AS entered_at
+  3  FROM   price_observation
+  4  WHERE  market_id = 2374 AND commodity_id = 51 AND obs_month = DATE '2026-09-01';
+
+OBSERVATION_ID OBS_MONTH   PRICE_RWF ENTERED_BY   ENTERED_AT                                                                                                                                            
+-------------- ---------- ---------- ------------ -------------------                                                                                                                                   
+        157799 2026-09-01        450 BRUCE_ADMIN  2026-11-25 13:13:19                                                                                                                                   
+
+SQL> 
+SQL> INSERT INTO price_alert (observation_id, previous_price_rwf, pct_change, threshold_pct)
+  2  VALUES (152725, 571.25, -24.14, 20);
+
+1 row created.
+
+SQL> 
+SQL> SELECT alert_id, status, TO_CHAR(created_at, 'YYYY-MM-DD HH24:MI:SS') AS created_at
+  2  FROM   price_alert;
+
+  ALERT_ID STATUS       CREATED_AT                                                                                                                                                                      
+---------- ------------ -------------------                                                                                                                                                             
+         3 OPEN         2026-11-25 13:13:19                                                                                                                                                             
+
+SQL> 
+SQL> ROLLBACK;
+
+Rollback complete.
+
+SQL> 
+SQL> -- ===========================================================================
+SQL> -- Status of all table constraints (name, type, table, status, validated)
+SQL> -- ===========================================================================
+SQL> COLUMN table_name	    FORMAT A22
+SQL> COLUMN constraint_name FORMAT A50
+SQL> COLUMN type	    FORMAT A4
+SQL> SELECT table_name, constraint_name,
+  2  	    DECODE(constraint_type, 'P', 'PK', 'U', 'UQ', 'R', 'FK',
+  3  		   'C', CASE WHEN search_condition_vc LIKE '%IS NOT NULL' THEN 'NN' ELSE 'CK' END) AS type,
+  4  	    status, validated
+  5  FROM   user_constraints
+  6  WHERE  table_name NOT LIKE 'STG%' AND constraint_type IN ('P', 'U', 'R', 'C')
+  7  ORDER  BY table_name, DECODE(constraint_type, 'P', 1, 'U', 2, 'R', 3, 4), constraint_name;
+
+TABLE_NAME             CONSTRAINT_NAME                                    TYPE STATUS   VALIDATED                                                                                                       
+---------------------- -------------------------------------------------- ---- -------- -------------                                                                                                   
+AUDIT_LOG              PK_AUDIT_LOG                                       PK   ENABLED  VALIDATED                                                                                                       
+AUDIT_LOG              CK_AUDIT_LOG_ACTION                                CK   ENABLED  VALIDATED                                                                                                       
+AUDIT_LOG              NN_AUDIT_LOG_ACTION                                NN   ENABLED  VALIDATED                                                                                                       
+AUDIT_LOG              NN_AUDIT_LOG_ACTION_TIME                           NN   ENABLED  VALIDATED                                                                                                       
+AUDIT_LOG              NN_AUDIT_LOG_AUDIT_ID                              NN   ENABLED  VALIDATED                                                                                                       
+AUDIT_LOG              NN_AUDIT_LOG_DB_USER                               NN   ENABLED  VALIDATED                                                                                                       
+AUDIT_LOG              NN_AUDIT_LOG_RECORD_ID                             NN   ENABLED  VALIDATED                                                                                                       
+AUDIT_LOG              NN_AUDIT_LOG_TABLE_NAME                            NN   ENABLED  VALIDATED                                                                                                       
+CATEGORY               PK_CATEGORY                                        PK   ENABLED  VALIDATED                                                                                                       
+CATEGORY               UQ_CATEGORY_CATEGORY_NAME                          UQ   ENABLED  VALIDATED                                                                                                       
+CATEGORY               NN_CATEGORY_CATEGORY_ID                            NN   ENABLED  VALIDATED                                                                                                       
+CATEGORY               NN_CATEGORY_CATEGORY_NAME                          NN   ENABLED  VALIDATED                                                                                                       
+COMMODITY              PK_COMMODITY                                       PK   ENABLED  VALIDATED                                                                                                       
+COMMODITY              UQ_COMMODITY_COMMODITY_NAME                        UQ   ENABLED  VALIDATED                                                                                                       
+COMMODITY              FK_COMMODITY_CATEGORY                              FK   ENABLED  VALIDATED                                                                                                       
+COMMODITY              FK_COMMODITY_UNIT                                  FK   ENABLED  VALIDATED                                                                                                       
+COMMODITY              NN_COMMODITY_CATEGORY_ID                           NN   ENABLED  VALIDATED                                                                                                       
+COMMODITY              NN_COMMODITY_COMMODITY_ID                          NN   ENABLED  VALIDATED                                                                                                       
+COMMODITY              NN_COMMODITY_COMMODITY_NAME                        NN   ENABLED  VALIDATED                                                                                                       
+COMMODITY              NN_COMMODITY_UNIT_ID                               NN   ENABLED  VALIDATED                                                                                                       
+DISTRICT               PK_DISTRICT                                        PK   ENABLED  VALIDATED                                                                                                       
+DISTRICT               UQ_DISTRICT_DISTRICT_NAME                          UQ   ENABLED  VALIDATED                                                                                                       
+DISTRICT               FK_DISTRICT_PROVINCE                               FK   ENABLED  VALIDATED                                                                                                       
+DISTRICT               NN_DISTRICT_DISTRICT_ID                            NN   ENABLED  VALIDATED                                                                                                       
+DISTRICT               NN_DISTRICT_DISTRICT_NAME                          NN   ENABLED  VALIDATED                                                                                                       
+DISTRICT               NN_DISTRICT_PROVINCE_ID                            NN   ENABLED  VALIDATED                                                                                                       
+EXCHANGE_RATE          PK_EXCHANGE_RATE                                   PK   ENABLED  VALIDATED                                                                                                       
+EXCHANGE_RATE          CK_EXCHANGE_RATE_RATE_MONTH                        CK   ENABLED  VALIDATED                                                                                                       
+EXCHANGE_RATE          CK_EXCHANGE_RATE_RWF_PER_USD                       CK   ENABLED  VALIDATED                                                                                                       
+EXCHANGE_RATE          NN_EXCHANGE_RATE_RATE_MONTH                        NN   ENABLED  VALIDATED                                                                                                       
+EXCHANGE_RATE          NN_EXCHANGE_RATE_RWF_PER_USD                       NN   ENABLED  VALIDATED                                                                                                       
+MARKET                 PK_MARKET                                          PK   ENABLED  VALIDATED                                                                                                       
+MARKET                 UQ_MARKET_MARKET_NAME                              UQ   ENABLED  VALIDATED                                                                                                       
+MARKET                 FK_MARKET_DISTRICT                                 FK   ENABLED  VALIDATED                                                                                                       
+MARKET                 CK_MARKET_LATITUDE                                 CK   ENABLED  VALIDATED                                                                                                       
+MARKET                 CK_MARKET_LONGITUDE                                CK   ENABLED  VALIDATED                                                                                                       
+MARKET                 NN_MARKET_LATITUDE                                 NN   ENABLED  VALIDATED                                                                                                       
+MARKET                 NN_MARKET_LONGITUDE                                NN   ENABLED  VALIDATED                                                                                                       
+MARKET                 NN_MARKET_MARKET_ID                                NN   ENABLED  VALIDATED                                                                                                       
+MARKET                 NN_MARKET_MARKET_NAME                              NN   ENABLED  VALIDATED                                                                                                       
+OBSERVATION_FLAG       PK_OBSERVATION_FLAG                                PK   ENABLED  VALIDATED                                                                                                       
+OBSERVATION_FLAG       FK_OBSERVATION_FLAG_PRICE_FLAG                     FK   ENABLED  VALIDATED                                                                                                       
+OBSERVATION_FLAG       FK_OBSERVATION_FLAG_PRICE_OBSERVATION              FK   ENABLED  VALIDATED                                                                                                       
+OBSERVATION_FLAG       NN_OBSERVATION_FLAG_FLAG_ID                        NN   ENABLED  VALIDATED                                                                                                       
+OBSERVATION_FLAG       NN_OBSERVATION_FLAG_OBSERVATION_ID                 NN   ENABLED  VALIDATED                                                                                                       
+PRICE_ALERT            PK_PRICE_ALERT                                     PK   ENABLED  VALIDATED                                                                                                       
+PRICE_ALERT            FK_PRICE_ALERT_PRICE_OBSERVATION                   FK   ENABLED  VALIDATED                                                                                                       
+PRICE_ALERT            CK_PRICE_ALERT_CLOSED_AT                           CK   ENABLED  VALIDATED                                                                                                       
+PRICE_ALERT            CK_PRICE_ALERT_PREVIOUS_PRICE_RWF                  CK   ENABLED  VALIDATED                                                                                                       
+PRICE_ALERT            CK_PRICE_ALERT_STATUS                              CK   ENABLED  VALIDATED                                                                                                       
+PRICE_ALERT            NN_PRICE_ALERT_ALERT_ID                            NN   ENABLED  VALIDATED                                                                                                       
+PRICE_ALERT            NN_PRICE_ALERT_CREATED_AT                          NN   ENABLED  VALIDATED                                                                                                       
+PRICE_ALERT            NN_PRICE_ALERT_OBSERVATION_ID                      NN   ENABLED  VALIDATED                                                                                                       
+PRICE_ALERT            NN_PRICE_ALERT_PCT_CHANGE                          NN   ENABLED  VALIDATED                                                                                                       
+PRICE_ALERT            NN_PRICE_ALERT_PREVIOUS_PRICE_RWF                  NN   ENABLED  VALIDATED                                                                                                       
+PRICE_ALERT            NN_PRICE_ALERT_STATUS                              NN   ENABLED  VALIDATED                                                                                                       
+PRICE_ALERT            NN_PRICE_ALERT_THRESHOLD_PCT                       NN   ENABLED  VALIDATED                                                                                                       
+PRICE_FLAG             PK_PRICE_FLAG                                      PK   ENABLED  VALIDATED                                                                                                       
+PRICE_FLAG             UQ_PRICE_FLAG_FLAG_NAME                            UQ   ENABLED  VALIDATED                                                                                                       
+PRICE_FLAG             CK_PRICE_FLAG_FLAG_NAME                            CK   ENABLED  VALIDATED                                                                                                       
+PRICE_FLAG             NN_PRICE_FLAG_FLAG_ID                              NN   ENABLED  VALIDATED                                                                                                       
+PRICE_FLAG             NN_PRICE_FLAG_FLAG_NAME                            NN   ENABLED  VALIDATED                                                                                                       
+PRICE_OBSERVATION      PK_PRICE_OBSERVATION                               PK   ENABLED  VALIDATED                                                                                                       
+PRICE_OBSERVATION      UQ_PRICE_OBSERVATION_MARKET_COMMODITY_TYPE_MONTH   UQ   ENABLED  VALIDATED                                                                                                       
+PRICE_OBSERVATION      FK_PRICE_OBSERVATION_COMMODITY                     FK   ENABLED  VALIDATED                                                                                                       
+PRICE_OBSERVATION      FK_PRICE_OBSERVATION_MARKET                        FK   ENABLED  VALIDATED                                                                                                       
+PRICE_OBSERVATION      FK_PRICE_OBSERVATION_PRICE_TYPE                    FK   ENABLED  VALIDATED                                                                                                       
+PRICE_OBSERVATION      CK_PRICE_OBSERVATION_OBS_MONTH                     CK   ENABLED  VALIDATED                                                                                                       
+PRICE_OBSERVATION      CK_PRICE_OBSERVATION_PRICE_RWF                     CK   ENABLED  VALIDATED                                                                                                       
+PRICE_OBSERVATION      NN_PRICE_OBSERVATION_COMMODITY_ID                  NN   ENABLED  VALIDATED                                                                                                       
+PRICE_OBSERVATION      NN_PRICE_OBSERVATION_ENTERED_AT                    NN   ENABLED  VALIDATED                                                                                                       
+PRICE_OBSERVATION      NN_PRICE_OBSERVATION_ENTERED_BY                    NN   ENABLED  VALIDATED                                                                                                       
+PRICE_OBSERVATION      NN_PRICE_OBSERVATION_MARKET_ID                     NN   ENABLED  VALIDATED                                                                                                       
+PRICE_OBSERVATION      NN_PRICE_OBSERVATION_OBSERVATION_ID                NN   ENABLED  VALIDATED                                                                                                       
+PRICE_OBSERVATION      NN_PRICE_OBSERVATION_OBS_MONTH                     NN   ENABLED  VALIDATED                                                                                                       
+PRICE_OBSERVATION      NN_PRICE_OBSERVATION_PRICE_RWF                     NN   ENABLED  VALIDATED                                                                                                       
+PRICE_OBSERVATION      NN_PRICE_OBSERVATION_PRICE_TYPE_ID                 NN   ENABLED  VALIDATED                                                                                                       
+PRICE_THRESHOLD        PK_PRICE_THRESHOLD                                 PK   ENABLED  VALIDATED                                                                                                       
+PRICE_THRESHOLD        FK_PRICE_THRESHOLD_COMMODITY                       FK   ENABLED  VALIDATED                                                                                                       
+PRICE_THRESHOLD        CK_PRICE_THRESHOLD_MAX_INCREASE_PCT                CK   ENABLED  VALIDATED                                                                                                       
+PRICE_THRESHOLD        NN_PRICE_THRESHOLD_COMMODITY_ID                    NN   ENABLED  VALIDATED                                                                                                       
+PRICE_THRESHOLD        NN_PRICE_THRESHOLD_MAX_INCREASE_PCT                NN   ENABLED  VALIDATED                                                                                                       
+PRICE_THRESHOLD        NN_PRICE_THRESHOLD_UPDATED_AT                      NN   ENABLED  VALIDATED                                                                                                       
+PRICE_TYPE             PK_PRICE_TYPE                                      PK   ENABLED  VALIDATED                                                                                                       
+PRICE_TYPE             UQ_PRICE_TYPE_PRICE_TYPE_NAME                      UQ   ENABLED  VALIDATED                                                                                                       
+PRICE_TYPE             CK_PRICE_TYPE_PRICE_TYPE_NAME                      CK   ENABLED  VALIDATED                                                                                                       
+PRICE_TYPE             NN_PRICE_TYPE_PRICE_TYPE_ID                        NN   ENABLED  VALIDATED                                                                                                       
+PRICE_TYPE             NN_PRICE_TYPE_PRICE_TYPE_NAME                      NN   ENABLED  VALIDATED                                                                                                       
+PROVINCE               PK_PROVINCE                                        PK   ENABLED  VALIDATED                                                                                                       
+PROVINCE               UQ_PROVINCE_PROVINCE_NAME                          UQ   ENABLED  VALIDATED                                                                                                       
+PROVINCE               NN_PROVINCE_PROVINCE_ID                            NN   ENABLED  VALIDATED                                                                                                       
+PROVINCE               NN_PROVINCE_PROVINCE_NAME                          NN   ENABLED  VALIDATED                                                                                                       
+UNIT                   PK_UNIT                                            PK   ENABLED  VALIDATED                                                                                                       
+UNIT                   UQ_UNIT_UNIT_NAME                                  UQ   ENABLED  VALIDATED                                                                                                       
+UNIT                   NN_UNIT_UNIT_ID                                    NN   ENABLED  VALIDATED                                                                                                       
+UNIT                   NN_UNIT_UNIT_NAME                                  NN   ENABLED  VALIDATED                                                                                                       
+
+96 rows selected.
+
+SQL> 
+SQL> -- Summary: every table constraint is ENABLED and VALIDATED
+SQL> SELECT DECODE(constraint_type, 'P', 'PRIMARY KEY', 'U', 'UNIQUE', 'R', 'FOREIGN KEY',
+  2  		   'C', CASE WHEN search_condition_vc LIKE '%IS NOT NULL' THEN 'NOT NULL' ELSE 'CHECK' END) AS constraint_type,
+  3  	    COUNT(*) AS total,
+  4  	    SUM(CASE WHEN status = 'ENABLED' THEN 1 ELSE 0 END)     AS enabled,
+  5  	    SUM(CASE WHEN validated = 'VALIDATED' THEN 1 ELSE 0 END) AS validated
+  6  FROM   user_constraints
+  7  WHERE  table_name NOT LIKE 'STG%' AND constraint_type IN ('P', 'U', 'R', 'C')
+  8  GROUP  BY DECODE(constraint_type, 'P', 'PRIMARY KEY', 'U', 'UNIQUE', 'R', 'FOREIGN KEY',
+  9  		   'C', CASE WHEN search_condition_vc LIKE '%IS NOT NULL' THEN 'NOT NULL' ELSE 'CHECK' END)
+ 10  ORDER  BY 1;
+
+CONSTRAINT_      TOTAL    ENABLED  VALIDATED                                                                                                                                                            
+----------- ---------- ---------- ----------                                                                                                                                                            
+CHECK               13         13         13                                                                                                                                                            
+FOREIGN KEY         11         11         11                                                                                                                                                            
+NOT NULL            49         49         49                                                                                                                                                            
+PRIMARY KEY         14         14         14                                                                                                                                                            
+UNIQUE               9          9          9                                                                                                                                                            
+
+SQL> 
+SQL> -- View constraints (WITH CHECK OPTION / WITH READ ONLY) are named too. Oracle
+SQL> -- always shows them as NOT VALIDATED because a view stores no rows to check;
+SQL> -- they are enforced on every DML through the view (see 04_views output).
+SQL> COLUMN view_name FORMAT A22
+SQL> COLUMN view_constraint FORMAT A12
+SQL> SELECT table_name AS view_name, constraint_name,
+  2  	    DECODE(constraint_type, 'V', 'CHECK OPTION', 'O', 'READ ONLY') AS view_constraint, status
+  3  FROM   user_constraints
+  4  WHERE  constraint_type IN ('V', 'O')
+  5  ORDER  BY 1;
+
+VIEW_NAME              CONSTRAINT_NAME                                    VIEW_CONSTRA STATUS                                                                                                           
+---------------------- -------------------------------------------------- ------------ --------                                                                                                         
+VW_PRICE_REPORT        RO_VW_PRICE_REPORT                                 READ ONLY    ENABLED                                                                                                          
+VW_RETAIL_PRICE_ENTRY  CK_VW_RETAIL_PRICE_ENTRY                           CHECK OPTION ENABLED                                                                                                          
+
+SQL> 
+SQL> -- Must return no rows: no system-generated constraint names anywhere
+SQL> SELECT table_name, constraint_name FROM user_constraints WHERE constraint_name LIKE 'SYS%';
+
+no rows selected
+
+SQL> 
+SQL> -- Columns with a DEFAULT value
+SQL> COLUMN column_name  FORMAT A20
+SQL> COLUMN data_default FORMAT A15
+SQL> SELECT table_name, column_name, data_default
+  2  FROM   user_tab_columns
+  3  WHERE  data_default IS NOT NULL AND table_name NOT LIKE 'STG%' AND identity_column = 'NO'
+  4  ORDER  BY table_name, column_name;
+
+TABLE_NAME             COLUMN_NAME          DATA_DEFAULT                                                                                                                                                
+---------------------- -------------------- ---------------                                                                                                                                             
+AUDIT_LOG              ACTION_TIME          SYSTIMESTAMP                                                                                                                                                
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+AUDIT_LOG              DB_USER              USER                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+PRICE_ALERT            CREATED_AT           SYSTIMESTAMP                                                                                                                                                
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+PRICE_ALERT            STATUS               'OPEN'                                                                                                                                                      
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+PRICE_OBSERVATION      ENTERED_AT           SYSTIMESTAMP                                                                                                                                                
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+PRICE_OBSERVATION      ENTERED_BY           USER                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+PRICE_THRESHOLD        MAX_INCREASE_PCT     25                                                                                                                                                          
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+PRICE_THRESHOLD        UPDATED_AT           SYSTIMESTAMP                                                                                                                                                
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+
+8 rows selected.
+
+SQL> 
+SQL> SPOOL OFF

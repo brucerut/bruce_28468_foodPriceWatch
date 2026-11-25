@@ -1,0 +1,250 @@
+SQL> 
+SQL> COLUMN pdb      FORMAT A28
+SQL> COLUMN username FORMAT A12
+SQL> SELECT SYS_CONTEXT('USERENV', 'CON_NAME') AS pdb, USER AS username,
+  2  	    TO_CHAR(SYSDATE, 'YYYY-MM-DD HH24:MI:SS') AS run_at
+  3  FROM   dual;
+
+PDB                          USERNAME     RUN_AT                                                                                                                                                                            
+---------------------------- ------------ -------------------                                                                                                                                                               
+C_28468_BRUCE_PRICEWATCH_DB  BRUCE_ADMIN  2026-11-25 13:13:21                                                                                                                                                               
+
+SQL> 
+SQL> -- ===========================================================================
+SQL> -- 1. Row counts: raw staging -> cleaned staging -> table
+SQL> -- ===========================================================================
+SQL> COLUMN target_table FORMAT A18
+SQL> COLUMN explanation  FORMAT A70
+SQL> SELECT 'PRICE_OBSERVATION' AS target_table,
+  2  	    (SELECT COUNT(*) FROM stg_prices)	     AS staged,
+  3  	    (SELECT COUNT(*) FROM stg_prices_clean)  AS cleaned,
+  4  	    (SELECT COUNT(*) FROM price_observation) AS loaded,
+  5  	    'one row per raw price line; nothing removed by cleaning' AS explanation
+  6  FROM dual UNION ALL
+  7  SELECT 'OBSERVATION_FLAG',
+  8  	    (SELECT COUNT(*) FROM stg_prices),
+  9  	    (SELECT COUNT(*) + SUM(CASE WHEN INSTR(priceflag, ',') > 0 THEN 1 ELSE 0 END) FROM stg_prices_clean),
+ 10  	    (SELECT COUNT(*) FROM observation_flag),
+ 11  	    '157,793 rows + 6,520 second flags from "actual,aggregate"'
+ 12  FROM dual UNION ALL
+ 13  SELECT 'MARKET',
+ 14  	    (SELECT COUNT(*) FROM stg_markets), (SELECT COUNT(*) FROM stg_markets_clean),
+ 15  	    (SELECT COUNT(*) FROM market),
+ 16  	    'all 320 markets, including 211 with no prices'
+ 17  FROM dual UNION ALL
+ 18  SELECT 'DISTRICT',
+ 19  	    (SELECT COUNT(DISTINCT admin2) FROM stg_markets),
+ 20  	    (SELECT COUNT(DISTINCT admin2) FROM stg_markets_clean),
+ 21  	    (SELECT COUNT(*) FROM district),
+ 22  	    'raw 31 = 30 districts + placeholder text (cleaned away)'
+ 23  FROM dual UNION ALL
+ 24  SELECT 'PROVINCE',
+ 25  	    (SELECT COUNT(DISTINCT admin1) FROM stg_prices), (SELECT COUNT(DISTINCT admin1) FROM stg_prices_clean),
+ 26  	    (SELECT COUNT(*) FROM province), 'distinct admin1'
+ 27  FROM dual UNION ALL
+ 28  SELECT 'COMMODITY',
+ 29  	    (SELECT COUNT(DISTINCT commodity_id) FROM stg_prices), (SELECT COUNT(DISTINCT commodity_id_n) FROM stg_prices_clean),
+ 30  	    (SELECT COUNT(*) FROM commodity), 'distinct commodity_id'
+ 31  FROM dual UNION ALL
+ 32  SELECT 'CATEGORY',
+ 33  	    (SELECT COUNT(DISTINCT category) FROM stg_prices), (SELECT COUNT(DISTINCT category) FROM stg_prices_clean),
+ 34  	    (SELECT COUNT(*) FROM category), 'distinct category'
+ 35  FROM dual UNION ALL
+ 36  SELECT 'UNIT',
+ 37  	    (SELECT COUNT(DISTINCT unit) FROM stg_prices), (SELECT COUNT(DISTINCT unit) FROM stg_prices_clean),
+ 38  	    (SELECT COUNT(*) FROM unit), 'distinct unit'
+ 39  FROM dual UNION ALL
+ 40  SELECT 'PRICE_TYPE',
+ 41  	    (SELECT COUNT(DISTINCT pricetype) FROM stg_prices), (SELECT COUNT(DISTINCT pricetype) FROM stg_prices_clean),
+ 42  	    (SELECT COUNT(*) FROM price_type), 'Retail, Wholesale'
+ 43  FROM dual UNION ALL
+ 44  SELECT 'PRICE_FLAG',
+ 45  	    (SELECT COUNT(DISTINCT priceflag) FROM stg_prices), (SELECT COUNT(DISTINCT priceflag) FROM stg_prices_clean),
+ 46  	    (SELECT COUNT(*) FROM price_flag), 'raw 3 values (incl. the combined one) -> 2 atomic flags'
+ 47  FROM dual UNION ALL
+ 48  SELECT 'EXCHANGE_RATE',
+ 49  	    (SELECT COUNT(DISTINCT raw_date) FROM stg_prices), (SELECT COUNT(DISTINCT obs_month) FROM stg_prices_clean),
+ 50  	    (SELECT COUNT(*) FROM exchange_rate), 'one rate per month that has prices'
+ 51  FROM dual UNION ALL
+ 52  SELECT 'PRICE_THRESHOLD',
+ 53  	    NULL, NULL, (SELECT COUNT(*) FROM price_threshold), 'one per commodity (not in the raw file)'
+ 54  FROM dual;
+
+TARGET_TABLE           STAGED    CLEANED     LOADED EXPLANATION                                                                                                                                                             
+------------------ ---------- ---------- ---------- ----------------------------------------------------------------------                                                                                                  
+PRICE_OBSERVATION      157793     157793     157793 one row per raw price line; nothing removed by cleaning                                                                                                                 
+OBSERVATION_FLAG       157793     164313     164313 157,793 rows + 6,520 second flags from "actual,aggregate"                                                                                                               
+MARKET                    320        320        320 all 320 markets, including 211 with no prices                                                                                                                           
+DISTRICT                   31         30         30 raw 31 = 30 districts + placeholder text (cleaned away)                                                                                                                 
+PROVINCE                    5          5          5 distinct admin1                                                                                                                                                         
+COMMODITY                  65         65         65 distinct commodity_id                                                                                                                                                   
+CATEGORY                    8          8          8 distinct category                                                                                                                                                       
+UNIT                        4          4          4 distinct unit                                                                                                                                                           
+PRICE_TYPE                  2          2          2 Retail, Wholesale                                                                                                                                                       
+PRICE_FLAG                  3          3          2 raw 3 values (incl. the combined one) -> 2 atomic flags                                                                                                                 
+EXCHANGE_RATE             295        295        295 one rate per month that has prices                                                                                                                                      
+PRICE_THRESHOLD                                  65 one per commodity (not in the raw file)                                                                                                                                 
+
+12 rows selected.
+
+SQL> 
+SQL> -- Totals are identical, so no value changed on the way in
+SQL> SELECT (SELECT SUM(price_n)   FROM stg_prices_clean)  AS staging_total_rwf,
+  2  	    (SELECT SUM(price_rwf) FROM price_observation) AS table_total_rwf
+  3  FROM   dual;
+
+STAGING_TOTAL_RWF TABLE_TOTAL_RWF                                                                                                                                                                                           
+----------------- ---------------                                                                                                                                                                                           
+        260483512       260483512                                                                                                                                                                                           
+
+SQL> 
+SQL> -- ===========================================================================
+SQL> -- 2. No child row without its parent (every count must be 0)
+SQL> -- ===========================================================================
+SQL> COLUMN foreign_key FORMAT A40
+SQL> SELECT 'fk_district_province' AS foreign_key, COUNT(*) AS orphans
+  2  FROM   district c WHERE NOT EXISTS (SELECT 1 FROM province p WHERE p.province_id = c.province_id)
+  3  UNION ALL
+  4  SELECT 'fk_market_district', COUNT(*)
+  5  FROM   market c WHERE c.district_id IS NOT NULL
+  6  AND    NOT EXISTS (SELECT 1 FROM district p WHERE p.district_id = c.district_id)
+  7  UNION ALL
+  8  SELECT 'fk_commodity_category', COUNT(*)
+  9  FROM   commodity c WHERE NOT EXISTS (SELECT 1 FROM category p WHERE p.category_id = c.category_id)
+ 10  UNION ALL
+ 11  SELECT 'fk_commodity_unit', COUNT(*)
+ 12  FROM   commodity c WHERE NOT EXISTS (SELECT 1 FROM unit p WHERE p.unit_id = c.unit_id)
+ 13  UNION ALL
+ 14  SELECT 'fk_price_observation_market', COUNT(*)
+ 15  FROM   price_observation c WHERE NOT EXISTS (SELECT 1 FROM market p WHERE p.market_id = c.market_id)
+ 16  UNION ALL
+ 17  SELECT 'fk_price_observation_commodity', COUNT(*)
+ 18  FROM   price_observation c WHERE NOT EXISTS (SELECT 1 FROM commodity p WHERE p.commodity_id = c.commodity_id)
+ 19  UNION ALL
+ 20  SELECT 'fk_price_observation_price_type', COUNT(*)
+ 21  FROM   price_observation c WHERE NOT EXISTS (SELECT 1 FROM price_type p WHERE p.price_type_id = c.price_type_id)
+ 22  UNION ALL
+ 23  SELECT 'fk_observation_flag_price_observation', COUNT(*)
+ 24  FROM   observation_flag c WHERE NOT EXISTS (SELECT 1 FROM price_observation p WHERE p.observation_id = c.observation_id)
+ 25  UNION ALL
+ 26  SELECT 'fk_observation_flag_price_flag', COUNT(*)
+ 27  FROM   observation_flag c WHERE NOT EXISTS (SELECT 1 FROM price_flag p WHERE p.flag_id = c.flag_id)
+ 28  UNION ALL
+ 29  SELECT 'fk_price_threshold_commodity', COUNT(*)
+ 30  FROM   price_threshold c WHERE NOT EXISTS (SELECT 1 FROM commodity p WHERE p.commodity_id = c.commodity_id)
+ 31  UNION ALL
+ 32  SELECT 'fk_price_alert_price_observation', COUNT(*)
+ 33  FROM   price_alert c WHERE NOT EXISTS (SELECT 1 FROM price_observation p WHERE p.observation_id = c.observation_id);
+
+FOREIGN_KEY                                 ORPHANS                                                                                                                                                                         
+---------------------------------------- ----------                                                                                                                                                                         
+fk_district_province                              0                                                                                                                                                                         
+fk_market_district                                0                                                                                                                                                                         
+fk_commodity_category                             0                                                                                                                                                                         
+fk_commodity_unit                                 0                                                                                                                                                                         
+fk_price_observation_market                       0                                                                                                                                                                         
+fk_price_observation_commodity                    0                                                                                                                                                                         
+fk_price_observation_price_type                   0                                                                                                                                                                         
+fk_observation_flag_price_observation             0                                                                                                                                                                         
+fk_observation_flag_price_flag                    0                                                                                                                                                                         
+fk_price_threshold_commodity                      0                                                                                                                                                                         
+fk_price_alert_price_observation                  0                                                                                                                                                                         
+
+11 rows selected.
+
+SQL> 
+SQL> -- Every price has at least one flag (PRICE_OBSERVATION 1 -> 1..N OBSERVATION_FLAG)
+SQL> SELECT COUNT(*) AS observations_without_flag
+  2  FROM   price_observation o
+  3  WHERE  NOT EXISTS (SELECT 1 FROM observation_flag f WHERE f.observation_id = o.observation_id);
+
+OBSERVATIONS_WITHOUT_FLAG                                                                                                                                                                                                   
+-------------------------                                                                                                                                                                                                   
+                        0                                                                                                                                                                                                   
+
+SQL> 
+SQL> -- Allowed NULL district: the one market whose district is unknown (Hepfu)
+SQL> COLUMN market_name FORMAT A18
+SQL> SELECT market_id, market_name, district_id FROM market WHERE district_id IS NULL;
+
+ MARKET_ID MARKET_NAME        DISTRICT_ID                                                                                                                                                                                   
+---------- ------------------ -----------                                                                                                                                                                                   
+      7285 Hepfu                                                                                                                                                                                                            
+
+SQL> 
+SQL> -- ===========================================================================
+SQL> -- 3. Constraints are still ENABLED and VALIDATED after the load
+SQL> -- ===========================================================================
+SQL> SELECT COUNT(*) AS table_constraints,
+  2  	    SUM(CASE WHEN status = 'ENABLED' AND validated = 'VALIDATED' THEN 1 ELSE 0 END) AS enabled_and_validated,
+  3  	    SUM(CASE WHEN status <> 'ENABLED' OR validated <> 'VALIDATED' THEN 1 ELSE 0 END) AS problems
+  4  FROM   user_constraints
+  5  WHERE  constraint_type IN ('P', 'U', 'R', 'C') AND table_name NOT LIKE 'STG%';
+
+TABLE_CONSTRAINTS ENABLED_AND_VALIDATED   PROBLEMS                                                                                                                                                                          
+----------------- --------------------- ----------                                                                                                                                                                          
+               96                    96          0                                                                                                                                                                          
+
+SQL> 
+SQL> -- ===========================================================================
+SQL> -- 4. Join, GROUP BY and subquery tests on the loaded data
+SQL> -- ===========================================================================
+SQL> COLUMN province_name  FORMAT A18
+SQL> COLUMN district_name  FORMAT A12
+SQL> COLUMN commodity_name FORMAT A16
+SQL> 
+SQL> -- 4a. JOIN (5 tables) + GROUP BY: average retail Maize price per province, 2025
+SQL> SELECT p.province_name, COUNT(*) AS prices, ROUND(AVG(o.price_rwf), 2) AS avg_maize_rwf_2025
+  2  FROM   price_observation o
+  3  JOIN   market m   ON m.market_id = o.market_id
+  4  JOIN   district d ON d.district_id = m.district_id
+  5  JOIN   province p ON p.province_id = d.province_id
+  6  JOIN   commodity k ON k.commodity_id = o.commodity_id
+  7  WHERE  k.commodity_name = 'Maize' AND o.price_type_id = 1
+  8  AND    o.obs_month BETWEEN DATE '2025-01-01' AND DATE '2025-12-01'
+  9  GROUP  BY p.province_name
+ 10  ORDER  BY avg_maize_rwf_2025 DESC;
+
+PROVINCE_NAME          PRICES AVG_MAIZE_RWF_2025                                                                                                                                                                            
+------------------ ---------- ------------------                                                                                                                                                                            
+Western Province           53             572.77                                                                                                                                                                            
+Southern Province         103             563.61                                                                                                                                                                            
+Kigali City                 1              562.5                                                                                                                                                                            
+Eastern Province          114             531.06                                                                                                                                                                            
+
+SQL> 
+SQL> -- 4b. Subquery: markets whose Aug 2026 Beans (dry) price is above the national average
+SQL> SELECT m.market_name, d.district_name, o.price_rwf
+  2  FROM   price_observation o
+  3  JOIN   market m ON m.market_id = o.market_id
+  4  LEFT   JOIN district d ON d.district_id = m.district_id
+  5  WHERE  o.commodity_id = 262 AND o.obs_month = DATE '2026-08-01' AND o.price_type_id = 1
+  6  AND    o.price_rwf > (SELECT AVG(price_rwf) FROM price_observation
+  7  			   WHERE  commodity_id = 262 AND obs_month = DATE '2026-08-01' AND price_type_id = 1)
+  8  ORDER  BY o.price_rwf DESC;
+
+MARKET_NAME        DISTRICT_NAM  PRICE_RWF                                                                                                                                                                                  
+------------------ ------------ ----------                                                                                                                                                                                  
+Kivuruga           Karongi            1200                                                                                                                                                                                  
+Kiziba (Camp)      Karongi         1122.22                                                                                                                                                                                  
+Karongi            Karongi            1100                                                                                                                                                                                  
+Mahama (Camp)      Kirehe          1018.75                                                                                                                                                                                  
+Kabeza             Kirehe             1000                                                                                                                                                                                  
+Mugombwa (Camp)    Gisagara         972.92                                                                                                                                                                                  
+Kigeme (Camp)      Nyamagabe        969.79                                                                                                                                                                                  
+Kigeme             Nyamagabe        938.89                                                                                                                                                                                  
+
+8 rows selected.
+
+SQL> 
+SQL> -- 4c. NOT EXISTS subquery: how many markets never reported a price
+SQL> SELECT COUNT(*) AS markets_without_prices
+  2  FROM   market m
+  3  WHERE  NOT EXISTS (SELECT 1 FROM price_observation o WHERE o.market_id = m.market_id);
+
+MARKETS_WITHOUT_PRICES                                                                                                                                                                                                      
+----------------------                                                                                                                                                                                                      
+                   211                                                                                                                                                                                                      
+
+SQL> 
+SQL> SPOOL OFF

@@ -1,0 +1,277 @@
+SQL> 
+SQL> COLUMN pdb      FORMAT A28
+SQL> COLUMN username FORMAT A12
+SQL> SELECT SYS_CONTEXT('USERENV', 'CON_NAME') AS pdb, USER AS username,
+  2  	    TO_CHAR(SYSDATE, 'YYYY-MM-DD HH24:MI:SS') AS run_at
+  3  FROM   dual;
+
+PDB                          USERNAME     RUN_AT                                                                                                                                                        
+---------------------------- ------------ -------------------                                                                                                                                           
+C_28468_BRUCE_PRICEWATCH_DB  BRUCE_ADMIN  2026-11-25 13:13:20                                                                                                                                           
+
+SQL> 
+SQL> WHENEVER SQLERROR CONTINUE
+SQL> 
+SQL> -- The delete rule of every foreign key
+SQL> COLUMN constraint_name FORMAT A40
+SQL> COLUMN child_table     FORMAT A18
+SQL> COLUMN parent_table    FORMAT A18
+SQL> SELECT c.constraint_name, c.table_name AS child_table, p.table_name AS parent_table, c.delete_rule
+  2  FROM   user_constraints c
+  3  JOIN   user_constraints p ON p.constraint_name = c.r_constraint_name
+  4  WHERE  c.constraint_type = 'R'
+  5  ORDER  BY c.delete_rule, c.constraint_name;
+
+CONSTRAINT_NAME                          CHILD_TABLE        PARENT_TABLE       DELETE_RU                                                                                                                
+---------------------------------------- ------------------ ------------------ ---------                                                                                                                
+FK_OBSERVATION_FLAG_PRICE_OBSERVATION    OBSERVATION_FLAG   PRICE_OBSERVATION  CASCADE                                                                                                                  
+FK_PRICE_THRESHOLD_COMMODITY             PRICE_THRESHOLD    COMMODITY          CASCADE                                                                                                                  
+FK_COMMODITY_CATEGORY                    COMMODITY          CATEGORY           NO ACTION                                                                                                                
+FK_COMMODITY_UNIT                        COMMODITY          UNIT               NO ACTION                                                                                                                
+FK_DISTRICT_PROVINCE                     DISTRICT           PROVINCE           NO ACTION                                                                                                                
+FK_OBSERVATION_FLAG_PRICE_FLAG           OBSERVATION_FLAG   PRICE_FLAG         NO ACTION                                                                                                                
+FK_PRICE_ALERT_PRICE_OBSERVATION         PRICE_ALERT        PRICE_OBSERVATION  NO ACTION                                                                                                                
+FK_PRICE_OBSERVATION_COMMODITY           PRICE_OBSERVATION  COMMODITY          NO ACTION                                                                                                                
+FK_PRICE_OBSERVATION_MARKET              PRICE_OBSERVATION  MARKET             NO ACTION                                                                                                                
+FK_PRICE_OBSERVATION_PRICE_TYPE          PRICE_OBSERVATION  PRICE_TYPE         NO ACTION                                                                                                                
+FK_MARKET_DISTRICT                       MARKET             DISTRICT           SET NULL                                                                                                                 
+
+11 rows selected.
+
+SQL> 
+SQL> -- ===========================================================================
+SQL> -- TEST 1a - ON DELETE CASCADE  (fk_observation_flag_price_observation)
+SQL> -- Observation 152725 (Maize, Mugera, Jan 2025) has two flag rows.
+SQL> -- ===========================================================================
+SQL> SELECT observation_id, COUNT(*) AS flag_rows_before
+  2  FROM   observation_flag WHERE observation_id = 152725 GROUP BY observation_id;
+
+OBSERVATION_ID FLAG_ROWS_BEFORE                                                                                                                                                                         
+-------------- ----------------                                                                                                                                                                         
+        152725                2                                                                                                                                                                         
+
+SQL> 
+SQL> DELETE FROM price_observation WHERE observation_id = 152725;
+
+1 row deleted.
+
+SQL> 
+SQL> SELECT COUNT(*) AS flag_rows_after FROM observation_flag WHERE observation_id = 152725;
+
+FLAG_ROWS_AFTER                                                                                                                                                                                         
+---------------                                                                                                                                                                                         
+              0                                                                                                                                                                                         
+
+SQL> -- -> 0: the flags were deleted together with their observation.
+SQL> ROLLBACK;
+
+Rollback complete.
+
+SQL> 
+SQL> -- ===========================================================================
+SQL> -- TEST 1b - ON DELETE CASCADE  (fk_price_threshold_commodity)
+SQL> -- A new commodity with a threshold and no prices: deleting it removes the
+SQL> -- threshold automatically.
+SQL> -- ===========================================================================
+SQL> INSERT INTO commodity (commodity_id, commodity_name, category_id, unit_id) VALUES (99999, 'Test millet', 1, 1);
+
+1 row created.
+
+SQL> INSERT INTO price_threshold (commodity_id, max_increase_pct) VALUES (99999, 30);
+
+1 row created.
+
+SQL> SELECT COUNT(*) AS threshold_rows_before FROM price_threshold WHERE commodity_id = 99999;
+
+THRESHOLD_ROWS_BEFORE                                                                                                                                                                                   
+---------------------                                                                                                                                                                                   
+                    1                                                                                                                                                                                   
+
+SQL> 
+SQL> DELETE FROM commodity WHERE commodity_id = 99999;
+
+1 row deleted.
+
+SQL> 
+SQL> SELECT COUNT(*) AS threshold_rows_after FROM price_threshold WHERE commodity_id = 99999;
+
+THRESHOLD_ROWS_AFTER                                                                                                                                                                                    
+--------------------                                                                                                                                                                                    
+                   0                                                                                                                                                                                    
+
+SQL> ROLLBACK;
+
+Rollback complete.
+
+SQL> 
+SQL> -- ===========================================================================
+SQL> -- TEST 2 - ON DELETE SET NULL  (fk_market_district)
+SQL> -- District Rubavu (25) has markets. Deleting the district keeps the markets
+SQL> -- and all their prices; their district_id becomes NULL.
+SQL> -- ===========================================================================
+SQL> COLUMN market_name FORMAT A20
+SQL> SELECT market_id, market_name, district_id FROM market WHERE district_id = 25 ORDER BY market_id;
+
+ MARKET_ID MARKET_NAME          DISTRICT_ID                                                                                                                                                             
+---------- -------------------- -----------                                                                                                                                                             
+      1063 Gisenyi                       25                                                                                                                                                             
+      1080 Kora                          25                                                                                                                                                             
+      1081 Mahoko                        25                                                                                                                                                             
+      1101 Rubavu                        25                                                                                                                                                             
+      7257 Cyanzarwe                     25                                                                                                                                                             
+      7258 Ryabizige                     25                                                                                                                                                             
+      7259 Majengo                       25                                                                                                                                                             
+      7260 Mbugangari                    25                                                                                                                                                             
+      7261 Cyapa                         25                                                                                                                                                             
+      7262 Gakoni (Rubavu)               25                                                                                                                                                             
+      7263 Buhuru                        25                                                                                                                                                             
+      7264 Rugerero                      25                                                                                                                                                             
+
+12 rows selected.
+
+SQL> 
+SQL> SELECT COUNT(*) AS prices_in_these_markets
+  2  FROM   price_observation WHERE market_id IN (SELECT market_id FROM market WHERE district_id = 25);
+
+PRICES_IN_THESE_MARKETS                                                                                                                                                                                 
+-----------------------                                                                                                                                                                                 
+                   4763                                                                                                                                                                                 
+
+SQL> 
+SQL> DELETE FROM district WHERE district_id = 25;
+
+1 row deleted.
+
+SQL> 
+SQL> SELECT market_id, market_name, district_id
+  2  FROM   market WHERE market_id IN (1063, 1084) ORDER BY market_id;
+
+ MARKET_ID MARKET_NAME          DISTRICT_ID                                                                                                                                                             
+---------- -------------------- -----------                                                                                                                                                             
+      1063 Gisenyi                                                                                                                                                                                      
+      1084 Mukamira                      18                                                                                                                                                             
+
+SQL> -- -> the markets still exist with district_id NULL, and no price was lost:
+SQL> SELECT COUNT(*) AS prices_still_there FROM price_observation WHERE market_id = 1063;
+
+PRICES_STILL_THERE                                                                                                                                                                                      
+------------------                                                                                                                                                                                      
+              2246                                                                                                                                                                                      
+
+SQL> ROLLBACK;
+
+Rollback complete.
+
+SQL> 
+SQL> -- ===========================================================================
+SQL> -- TEST 3 - NO ACTION  (each DELETE below MUST FAIL with ORA-02292)
+SQL> -- ===========================================================================
+SQL> -- 3a. Maize (51) has thousands of prices	    -> fk_price_observation_commodity
+SQL> DELETE FROM commodity WHERE commodity_id = 51;
+DELETE FROM commodity WHERE commodity_id = 51
+*
+ERROR at line 1:
+ORA-02292: integrity constraint (BRUCE_ADMIN.FK_PRICE_OBSERVATION_COMMODITY) violated - child record found 
+
+
+SQL> 
+SQL> -- 3b. Eastern Province (1) has districts	    -> fk_district_province
+SQL> DELETE FROM province WHERE province_id = 1;
+DELETE FROM province WHERE province_id = 1
+*
+ERROR at line 1:
+ORA-02292: integrity constraint (BRUCE_ADMIN.FK_DISTRICT_PROVINCE) violated - child record found 
+
+
+SQL> 
+SQL> -- 3c. A price that raised an alert cannot be deleted while the alert exists
+SQL> --     -> fk_price_alert_price_observation
+SQL> INSERT INTO price_alert (observation_id, previous_price_rwf, pct_change, threshold_pct)
+  2  VALUES (152725, 571.25, -24.14, 20);
+
+1 row created.
+
+SQL> DELETE FROM price_observation WHERE observation_id = 152725;
+DELETE FROM price_observation WHERE observation_id = 152725
+*
+ERROR at line 1:
+ORA-02292: integrity constraint (BRUCE_ADMIN.FK_PRICE_ALERT_PRICE_OBSERVATION) violated - child record found 
+
+
+SQL> 
+SQL> -- The rows are all still there
+SQL> SELECT (SELECT COUNT(*) FROM commodity WHERE commodity_id = 51)		AS maize_exists,
+  2  	    (SELECT COUNT(*) FROM province  WHERE province_id = 1)		AS province_exists,
+  3  	    (SELECT COUNT(*) FROM price_observation WHERE observation_id = 152725) AS observation_exists
+  4  FROM   dual;
+
+MAIZE_EXISTS PROVINCE_EXISTS OBSERVATION_EXISTS                                                                                                                                                         
+------------ --------------- ------------------                                                                                                                                                         
+           1               1                  1                                                                                                                                                         
+
+SQL> ROLLBACK;
+
+Rollback complete.
+
+SQL> 
+SQL> -- ===========================================================================
+SQL> -- TEST 4 - Key update without ON UPDATE CASCADE
+SQL> -- ===========================================================================
+SQL> -- 4a. Changing a parent key that has children MUST FAIL (ORA-02292)
+SQL> UPDATE unit SET unit_id = 9 WHERE unit_name = 'L';
+UPDATE unit SET unit_id = 9 WHERE unit_name = 'L'
+*
+ERROR at line 1:
+ORA-02292: integrity constraint (BRUCE_ADMIN.FK_COMMODITY_UNIT) violated - child record found 
+
+
+SQL> 
+SQL> -- 4b. The safe way, in one transaction: new parent -> move children -> old parent
+SQL> INSERT INTO unit (unit_id, unit_name) VALUES (9, 'L_NEW');
+
+1 row created.
+
+SQL> UPDATE commodity SET unit_id = 9 WHERE unit_id = (SELECT unit_id FROM unit WHERE unit_name = 'L');
+
+3 rows updated.
+
+SQL> DELETE FROM unit WHERE unit_name = 'L';
+
+1 row deleted.
+
+SQL> UPDATE unit SET unit_name = 'L' WHERE unit_id = 9;
+
+1 row updated.
+
+SQL> 
+SQL> COLUMN commodity_name FORMAT A12
+SQL> SELECT k.commodity_name, k.unit_id, u.unit_name
+  2  FROM   commodity k JOIN unit u ON u.unit_id = k.unit_id
+  3  WHERE  u.unit_name = 'L' ORDER BY k.commodity_name;
+
+COMMODITY_NA    UNIT_ID UNIT_NAME                                                                                                                                                                       
+------------ ---------- ----------                                                                                                                                                                      
+Milk                  9 L                                                                                                                                                                               
+Oil                   9 L                                                                                                                                                                               
+Oil (palm)            9 L                                                                                                                                                                               
+
+SQL> -- -> the three litre products now point to unit 9, with no orphan at any moment.
+SQL> ROLLBACK;
+
+Rollback complete.
+
+SQL> 
+SQL> -- After all tests: nothing changed
+SQL> SELECT (SELECT COUNT(*) FROM price_observation) AS observations,
+  2  	    (SELECT COUNT(*) FROM observation_flag)  AS flags,
+  3  	    (SELECT COUNT(*) FROM district)	     AS districts,
+  4  	    (SELECT COUNT(*) FROM price_alert)	     AS alerts,
+  5  	    (SELECT unit_id FROM unit WHERE unit_name = 'L') AS litre_unit_id
+  6  FROM   dual;
+
+OBSERVATIONS      FLAGS  DISTRICTS     ALERTS LITRE_UNIT_ID                                                                                                                                             
+------------ ---------- ---------- ---------- -------------                                                                                                                                             
+      157793     164313         30          0             2                                                                                                                                             
+
+SQL> 
+SQL> SPOOL OFF

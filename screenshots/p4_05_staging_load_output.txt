@@ -1,0 +1,98 @@
+SQL> 
+SQL> COLUMN pdb      FORMAT A28
+SQL> COLUMN username FORMAT A12
+SQL> SELECT SYS_CONTEXT('USERENV', 'CON_NAME') AS pdb, USER AS username,
+  2  	    TO_CHAR(SYSDATE, 'YYYY-MM-DD HH24:MI:SS') AS run_at
+  3  FROM   dual;
+
+PDB                          USERNAME     RUN_AT                                                                                                                                                        
+---------------------------- ------------ -------------------                                                                                                                                           
+C_28468_BRUCE_PRICEWATCH_DB  BRUCE_ADMIN  2026-11-25 13:12:20                                                                                                                                           
+
+SQL> 
+SQL> -- Re-runnable: drop old staging tables if they exist.
+SQL> BEGIN
+  2    FOR t IN (SELECT table_name FROM user_tables
+  3  		 WHERE	table_name IN ('STG_PRICES', 'STG_MARKETS')) LOOP
+  4  	 EXECUTE IMMEDIATE 'DROP TABLE ' || t.table_name || ' PURGE';
+  5    END LOOP;
+  6  END;
+  7  /
+
+PL/SQL procedure successfully completed.
+
+SQL> 
+SQL> WHENEVER SQLERROR EXIT FAILURE
+SQL> 
+SQL> CREATE TABLE stg_prices (
+  2    line_no	     NUMBER,
+  3    raw_date      VARCHAR2(40),
+  4    admin1	     VARCHAR2(100),
+  5    admin2	     VARCHAR2(100),
+  6    market	     VARCHAR2(100),
+  7    market_id     VARCHAR2(40),
+  8    latitude      VARCHAR2(40),
+  9    longitude     VARCHAR2(40),
+ 10    category      VARCHAR2(100),
+ 11    commodity     VARCHAR2(100),
+ 12    commodity_id  VARCHAR2(40),
+ 13    unit	     VARCHAR2(40),
+ 14    priceflag     VARCHAR2(40),
+ 15    pricetype     VARCHAR2(40),
+ 16    currency      VARCHAR2(40),
+ 17    price	     VARCHAR2(40),
+ 18    usdprice      VARCHAR2(40)
+ 19  ) TABLESPACE pricewatch_data;
+
+Table created.
+
+SQL> 
+SQL> CREATE TABLE stg_markets (
+  2    line_no	    NUMBER,
+  3    market_id    VARCHAR2(40),
+  4    market	    VARCHAR2(100),
+  5    countryiso3  VARCHAR2(40),
+  6    admin1	    VARCHAR2(100),
+  7    admin2	    VARCHAR2(100),
+  8    latitude     VARCHAR2(40),
+  9    longitude    VARCHAR2(40)
+ 10  ) TABLESPACE pricewatch_data;
+
+Table created.
+
+SQL> 
+SQL> WHENEVER SQLERROR CONTINUE
+SQL> 
+SQL> -- Load with SQL*Loader. The .log files are kept in screenshots/ as evidence.
+SQL> HOST sqlldr userid=bruce_admin/&&admin_pw@//localhost:1521/c_28468_bruce_pricewatch_db control=database/dml/stg_prices.ctl log=screenshots/p4_05_sqlldr_prices.log bad=database/dml/stg_prices.bad silent=header,feedback
+
+SQL> HOST sqlldr userid=bruce_admin/&&admin_pw@//localhost:1521/c_28468_bruce_pricewatch_db control=database/dml/stg_markets.ctl log=screenshots/p4_05_sqlldr_markets.log bad=database/dml/stg_markets.bad silent=header,feedback
+
+SQL> 
+SQL> -- Expected: 157,793 price rows and 320 market rows (raw file line count - 1).
+SQL> SELECT 'STG_PRICES'  AS staging_table, COUNT(*) AS rows_loaded, MIN(line_no) AS first_line, MAX(line_no) AS last_line FROM stg_prices
+  2  UNION ALL
+  3  SELECT 'STG_MARKETS', COUNT(*), MIN(line_no), MAX(line_no) FROM stg_markets;
+
+STAGING_TAB ROWS_LOADED FIRST_LINE  LAST_LINE                                                                                                                                                           
+----------- ----------- ---------- ----------                                                                                                                                                           
+STG_PRICES       157793          2     157794                                                                                                                                                           
+STG_MARKETS         320          2        321                                                                                                                                                           
+
+SQL> 
+SQL> -- Spot check: raw line 152726 (Maize at Mugera, January 2025) arrived unchanged,
+SQL> -- including the quoted two-value flag.
+SQL> COLUMN market    FORMAT A10
+SQL> COLUMN commodity FORMAT A10
+SQL> COLUMN priceflag FORMAT A18
+SQL> COLUMN category  FORMAT A20
+SQL> SELECT line_no, raw_date, market, category, commodity, priceflag, price, usdprice
+  2  FROM   stg_prices
+  3  WHERE  line_no = 152726;
+
+   LINE_NO RAW_DATE                                 MARKET     CATEGORY             COMMODITY  PRICEFLAG          PRICE                                    USDPRICE                                     
+---------- ---------------------------------------- ---------- -------------------- ---------- ------------------ ---------------------------------------- ----------------------------------------     
+    152726 2025-01-15                               Mugera     cereals and tubers   Maize      actual,aggregate   433.33                                   0.32                                         
+
+SQL> 
+SQL> SPOOL OFF
