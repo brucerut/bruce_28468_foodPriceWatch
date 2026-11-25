@@ -99,10 +99,10 @@ relationship between prices and flags.
 | Dataset card (source, licence, size, record meaning, quality counts) | [data/dataset_card.md](data/dataset_card.md) |
 | Raw data (never edited) | [data/raw/](data/raw/) |
 | Normalization, step by step, with a traced record | [docs/design/normalization.md](docs/design/normalization.md) |
-| Logical ERD, crow's-foot ([editable source](docs/design/erd.drawio)) | [docs/design/erd.png](docs/design/erd.png) |
+| Logical ERD, crow's-foot ([editable source](docs/design/erd_phase2_logical.drawio)) | [docs/design/erd_phase2_logical.png](docs/design/erd_phase2_logical.png) |
 | Data dictionary + source-to-target mapping | [docs/design/data_dictionary.md](docs/design/data_dictionary.md) |
 
-![Logical ERD](docs/design/erd.png)
+![Logical ERD (Phase II)](docs/design/erd_phase2_logical.png)
 
 ## Phase III – Database (PDB) Creation
 
@@ -131,13 +131,61 @@ sqlplus /nolog @database/setup/05_verify.sql        -- bruce_admin: verification
 
 Each script spools its output to [screenshots/](screenshots/). EM Express screenshots are in the same folder.
 
+## Phase IV – Tables, Data Loading and Validation
+
+The 14 tables are built in `c_28468_bruce_pricewatch_db`: data in `PRICEWATCH_DATA`, indexes in
+`PRICEWATCH_IDX`. All 157,793 WFP prices are loaded from the raw file through a text-only staging
+table, cleaned, and moved into the tables parent-first with every constraint enabled.
+
+| Result | Value |
+|---|---|
+| Rows loaded | PRICE_OBSERVATION 157,793 · OBSERVATION_FLAG 164,313 · MARKET 320 · EXCHANGE_RATE 295 · COMMODITY 65 · PRICE_THRESHOLD 65 · DISTRICT 30 · CATEGORY 8 · PROVINCE 5 · UNIT 4 · PRICE_TYPE 2 · PRICE_FLAG 2 |
+| Constraints | 96 named table constraints (14 PK, 9 UQ, 11 FK, 13 CHECK, 49 NOT NULL), all ENABLED and VALIDATED; no `SYS_C` names |
+| Delete rules | 2 × ON DELETE CASCADE, 1 × ON DELETE SET NULL, 8 × NO ACTION, each one demonstrated |
+| Indexes | 11 `idx_` indexes (every FK covered, 1 composite, 1 function-based) + 23 PK/UQ indexes. Example plan: full scan cost 346 → index range scan cost 167 |
+| Views | `vw_price_report` (READ ONLY) · `vw_monthly_commodity_summary` · `vw_district_category_summary` · `vw_retail_price_entry` (CHECK OPTION) |
+| Validation | Staging and table counts match (every difference explained), 0 orphans on all 11 FKs, price totals identical (260,483,512 RWF) |
+
+| Deliverable | Files |
+|---|---|
+| Final ERD | [docs/design/erd.png](docs/design/erd.png) ([draw.io source](docs/design/erd.drawio)) |
+| Data dictionary, table justifications, FK decision table | [docs/design/data_dictionary.md](docs/design/data_dictionary.md) |
+| DDL | [database/ddl/](database/ddl/): `01_create_tables.sql`, `02_constraints.sql`, `03_indexes.sql`, `04_views.sql` |
+| DML | [database/dml/](database/dml/): `05_staging_load.sql` (+ SQL\*Loader `stg_prices.ctl`, `stg_markets.ctl`), `06_clean.sql`, `07_load_tables.sql` |
+| Tests | [database/tests/](database/tests/): `08_constraint_tests.sql`, `09_cascade_tests.sql`, `10_validation.sql` |
+| Test queries | [queries/test_queries.sql](queries/test_queries.sql) (joins, GROUP BY, subqueries, views) |
+| Results | [screenshots/](screenshots/): `p4_*_output.txt` for every script, plus the SQL\*Loader logs |
+
+Run order (from the repository root, as `bruce_admin`). The indexes and views are created after the
+load, so the before/after execution plan uses the real data:
+
+```
+sqlplus /nolog @database/ddl/01_create_tables.sql
+sqlplus /nolog @database/ddl/02_constraints.sql
+sqlplus /nolog @database/dml/05_staging_load.sql
+sqlplus /nolog @database/dml/06_clean.sql
+sqlplus /nolog @database/dml/07_load_tables.sql
+sqlplus /nolog @database/ddl/03_indexes.sql
+sqlplus /nolog @database/ddl/04_views.sql
+sqlplus /nolog @database/tests/08_constraint_tests.sql
+sqlplus /nolog @database/tests/09_cascade_tests.sql
+sqlplus /nolog @database/tests/10_validation.sql
+sqlplus /nolog @queries/test_queries.sql
+```
+
+![Final ERD](docs/design/erd.png)
+
 ## Repository structure
 ```
 data/raw/                 raw WFP CSV files, exactly as downloaded
 data/dataset_card.md      source, licence, size and data quality report
-docs/design/              Phase II normalization, ERD and data dictionary
+docs/design/              Phase II normalization; Phase IV final ERD and data dictionary
 database/setup/           Phase III SQL scripts 01-05 (PDB, user, tablespaces, archive log, verify)
-screenshots/              Phase III query output and EM Express screenshots
+database/ddl/             Phase IV tables, constraints, indexes, views
+database/dml/             Phase IV staging load (SQL*Loader), cleaning, loading
+database/tests/           Phase IV constraint, delete-rule and validation tests
+queries/                  Phase IV test queries
+screenshots/              query output (p4_* = Phase IV) and EM Express screenshots
 docs/research/            research_log.md
 docs/proposal/            proposal (max 2 pages)
 docs/presentation/        Phase 0 slides

@@ -1,0 +1,68 @@
+
+SQL*Loader: Release 21.0.0.0.0 - Production on Wed Nov 25 13:12:20 2026
+Version 21.3.0.0.0
+
+Copyright (c) 1982, 2021, Oracle and/or its affiliates.  All rights reserved.
+
+Control File:   database/dml/stg_prices.ctl
+Character Set UTF8 specified for all input.
+
+Data File:      data/raw/wfp_food_prices_rwa.csv
+  File processing option string: "STR '\r\n'"
+  Bad File:     database/dml/stg_prices.bad
+  Discard File:  none specified
+ 
+ (Allow all discards)
+
+Number to load: ALL
+Number to skip: 1
+Errors allowed: 0
+Bind array:     5000 rows, maximum of 10000000 bytes
+Continuation:    none specified
+Path used:      Conventional
+Silent options: FEEDBACK
+Table STG_PRICES, loaded from every logical record.
+Insert option in effect for this table: APPEND
+TRAILING NULLCOLS option in effect
+
+   Column Name                  Position   Len  Term Encl Datatype
+------------------------------ ---------- ----- ---- ---- ---------------------
+RAW_DATE                            FIRST    40   ,  O(") CHARACTER            
+ADMIN1                               NEXT   100   ,  O(") CHARACTER            
+ADMIN2                               NEXT   100   ,  O(") CHARACTER            
+MARKET                               NEXT   100   ,  O(") CHARACTER            
+MARKET_ID                            NEXT    40   ,  O(") CHARACTER            
+LATITUDE                             NEXT    40   ,  O(") CHARACTER            
+LONGITUDE                            NEXT    40   ,  O(") CHARACTER            
+CATEGORY                             NEXT   100   ,  O(") CHARACTER            
+COMMODITY                            NEXT   100   ,  O(") CHARACTER            
+COMMODITY_ID                         NEXT    40   ,  O(") CHARACTER            
+UNIT                                 NEXT    40   ,  O(") CHARACTER            
+PRICEFLAG                            NEXT    40   ,  O(") CHARACTER            
+PRICETYPE                            NEXT    40   ,  O(") CHARACTER            
+CURRENCY                             NEXT    40   ,  O(") CHARACTER            
+PRICE                                NEXT    40   ,  O(") CHARACTER            
+USDPRICE                             NEXT    40   ,  O(") CHARACTER            
+LINE_NO                                                   RECNUM
+
+
+Table STG_PRICES:
+  157793 Rows successfully loaded.
+  0 Rows not loaded due to data errors.
+  0 Rows not loaded because all WHEN clauses were failed.
+  0 Rows not loaded because all fields were null.
+
+
+Space allocated for bind array:                4975000 bytes(5000 rows)
+Read   buffer bytes:10000000
+
+Total logical records skipped:          1
+Total logical records read:        157793
+Total logical records rejected:         0
+Total logical records discarded:        0
+
+Run began on Wed Nov 25 13:12:20 2026
+Run ended on Wed Nov 25 13:12:23 2026
+
+Elapsed time was:     00:00:02.92
+CPU time was:         00:00:01.19

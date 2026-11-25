@@ -1,0 +1,300 @@
+SQL> 
+SQL> COLUMN pdb      FORMAT A28
+SQL> COLUMN username FORMAT A12
+SQL> SELECT SYS_CONTEXT('USERENV', 'CON_NAME') AS pdb, USER AS username,
+  2  	    TO_CHAR(SYSDATE, 'YYYY-MM-DD HH24:MI:SS') AS run_at
+  3  FROM   dual;
+
+PDB                          USERNAME     RUN_AT                                                                                                                                                                                      
+---------------------------- ------------ -------------------                                                                                                                                                                         
+C_28468_BRUCE_PRICEWATCH_DB  BRUCE_ADMIN  2026-11-25 13:13:15                                                                                                                                                                         
+
+SQL> 
+SQL> -- Re-runnable: drop the indexes this script creates.
+SQL> BEGIN
+  2    FOR i IN (SELECT index_name FROM user_indexes WHERE index_name LIKE 'IDX\_%' ESCAPE '\') LOOP
+  3  	 EXECUTE IMMEDIATE 'DROP INDEX ' || i.index_name;
+  4    END LOOP;
+  5  END;
+  6  /
+
+PL/SQL procedure successfully completed.
+
+SQL> 
+SQL> -- ===========================================================================
+SQL> -- EXECUTION PLAN BEFORE: monthly average Maize price since January 2025
+SQL> -- ===========================================================================
+SQL> EXPLAIN PLAN SET STATEMENT_ID = 'BEFORE' FOR
+  2  SELECT obs_month, ROUND(AVG(price_rwf), 2) AS avg_price_rwf
+  3  FROM   price_observation
+  4  WHERE  commodity_id = 51
+  5  AND    obs_month >= DATE '2025-01-01'
+  6  GROUP  BY obs_month
+  7  ORDER  BY obs_month;
+
+Explained.
+
+SQL> 
+SQL> SELECT * FROM TABLE(DBMS_XPLAN.DISPLAY(NULL, 'BEFORE', 'BASIC +ROWS +COST +PREDICATE'));
+
+PLAN_TABLE_OUTPUT                                                                                                                                                                                                                     
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+Plan hash value: 2474459541                                                                                                                                                                                                           
+                                                                                                                                                                                                                                      
+---------------------------------------------------------------------                                                                                                                                                                 
+| Id  | Operation          | Name              | Rows  | Cost (%CPU)|                                                                                                                                                                 
+---------------------------------------------------------------------                                                                                                                                                                 
+|   0 | SELECT STATEMENT   |                   |    13 |   346   (2)|                                                                                                                                                                 
+|   1 |  SORT GROUP BY     |                   |    13 |   346   (2)|                                                                                                                                                                 
+|*  2 |   TABLE ACCESS FULL| PRICE_OBSERVATION |   295 |   345   (2)|                                                                                                                                                                 
+---------------------------------------------------------------------                                                                                                                                                                 
+                                                                                                                                                                                                                                      
+Predicate Information (identified by operation id):                                                                                                                                                                                   
+---------------------------------------------------                                                                                                                                                                                   
+                                                                                                                                                                                                                                      
+   2 - filter("COMMODITY_ID"=51 AND "OBS_MONTH">=TO_DATE(' 2025-01-01                                                                                                                                                                 
+              00:00:00', 'syyyy-mm-dd hh24:mi:ss') AND                                                                                                                                                                                
+              TRUNC(INTERNAL_FUNCTION("OBS_MONTH"),'fmmm')>=TO_DATE(' 2025-01-01                                                                                                                                                      
+              00:00:00', 'syyyy-mm-dd hh24:mi:ss') AND                                                                                                                                                                                
+              TRUNC(INTERNAL_FUNCTION("OBS_MONTH"),'fmmm')>=TO_DATE(' 2000-01-01                                                                                                                                                      
+              00:00:00', 'syyyy-mm-dd hh24:mi:ss'))                                                                                                                                                                                   
+
+19 rows selected.
+
+SQL> 
+SQL> WHENEVER SQLERROR EXIT FAILURE
+SQL> 
+SQL> -- ===========================================================================
+SQL> -- FOREIGN KEY INDEXES (speed up joins; stop full-table locks on parent delete)
+SQL> -- ===========================================================================
+SQL> CREATE INDEX idx_district_province_id	     ON district (province_id)		  TABLESPACE pricewatch_idx;
+
+Index created.
+
+SQL> CREATE INDEX idx_market_district_id	     ON market (district_id)		  TABLESPACE pricewatch_idx;
+
+Index created.
+
+SQL> CREATE INDEX idx_commodity_category_id	     ON commodity (category_id) 	  TABLESPACE pricewatch_idx;
+
+Index created.
+
+SQL> CREATE INDEX idx_commodity_unit_id 	     ON commodity (unit_id)		  TABLESPACE pricewatch_idx;
+
+Index created.
+
+SQL> CREATE INDEX idx_price_observation_price_type_id ON price_observation (price_type_id) TABLESPACE pricewatch_idx;
+
+Index created.
+
+SQL> CREATE INDEX idx_observation_flag_flag_id	     ON observation_flag (flag_id)	  TABLESPACE pricewatch_idx;
+
+Index created.
+
+SQL> CREATE INDEX idx_price_alert_observation_id     ON price_alert (observation_id)	  TABLESPACE pricewatch_idx;
+
+Index created.
+
+SQL> 
+SQL> -- ===========================================================================
+SQL> -- SEARCH INDEXES
+SQL> -- ===========================================================================
+SQL> -- Composite: the spike check and the dashboard read one commodity across
+SQL> -- months; it also covers the FK on commodity_id (leading column).
+SQL> CREATE INDEX idx_price_observation_commodity_id_obs_month
+  2    ON price_observation (commodity_id, obs_month) TABLESPACE pricewatch_idx;
+
+Index created.
+
+SQL> 
+SQL> -- The nightly job reads the latest month of all prices.
+SQL> CREATE INDEX idx_price_observation_obs_month ON price_observation (obs_month) TABLESPACE pricewatch_idx;
+
+Index created.
+
+SQL> 
+SQL> -- Function-based: case-insensitive market search (WHERE UPPER(market_name) = ...).
+SQL> CREATE INDEX idx_market_market_name_upper ON market (UPPER(market_name)) TABLESPACE pricewatch_idx;
+
+Index created.
+
+SQL> 
+SQL> -- The analyst's screen lists alerts by status (OPEN first).
+SQL> CREATE INDEX idx_price_alert_status ON price_alert (status) TABLESPACE pricewatch_idx;
+
+Index created.
+
+SQL> 
+SQL> WHENEVER SQLERROR CONTINUE
+SQL> 
+SQL> -- ===========================================================================
+SQL> -- EXECUTION PLAN AFTER: the same query now uses the composite index
+SQL> -- ===========================================================================
+SQL> EXPLAIN PLAN SET STATEMENT_ID = 'AFTER' FOR
+  2  SELECT obs_month, ROUND(AVG(price_rwf), 2) AS avg_price_rwf
+  3  FROM   price_observation
+  4  WHERE  commodity_id = 51
+  5  AND    obs_month >= DATE '2025-01-01'
+  6  GROUP  BY obs_month
+  7  ORDER  BY obs_month;
+
+Explained.
+
+SQL> 
+SQL> SELECT * FROM TABLE(DBMS_XPLAN.DISPLAY(NULL, 'AFTER', 'BASIC +ROWS +COST +PREDICATE'));
+
+PLAN_TABLE_OUTPUT                                                                                                                                                                                                                     
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+Plan hash value: 725071491                                                                                                                                                                                                            
+                                                                                                                                                                                                                                      
+----------------------------------------------------------------------------------------------------------                                                                                                                            
+| Id  | Operation                    | Name                                         | Rows  | Cost (%CPU)|                                                                                                                            
+----------------------------------------------------------------------------------------------------------                                                                                                                            
+|   0 | SELECT STATEMENT             |                                              |    13 |   167   (0)|                                                                                                                            
+|   1 |  SORT GROUP BY NOSORT        |                                              |    13 |   167   (0)|                                                                                                                            
+|   2 |   TABLE ACCESS BY INDEX ROWID| PRICE_OBSERVATION                            |   295 |   167   (0)|                                                                                                                            
+|*  3 |    INDEX RANGE SCAN          | IDX_PRICE_OBSERVATION_COMMODITY_ID_OBS_MONTH |   295 |     3   (0)|                                                                                                                            
+----------------------------------------------------------------------------------------------------------                                                                                                                            
+                                                                                                                                                                                                                                      
+Predicate Information (identified by operation id):                                                                                                                                                                                   
+---------------------------------------------------                                                                                                                                                                                   
+                                                                                                                                                                                                                                      
+   3 - access("COMMODITY_ID"=51 AND "OBS_MONTH">=TO_DATE(' 2025-01-01 00:00:00', 'syyyy-mm-dd                                                                                                                                         
+              hh24:mi:ss'))                                                                                                                                                                                                           
+       filter(TRUNC(INTERNAL_FUNCTION("OBS_MONTH"),'fmmm')>=TO_DATE(' 2025-01-01 00:00:00',                                                                                                                                           
+              'syyyy-mm-dd hh24:mi:ss') AND TRUNC(INTERNAL_FUNCTION("OBS_MONTH"),'fmmm')>=TO_DATE(' 2000-01-01                                                                                                                        
+              00:00:00', 'syyyy-mm-dd hh24:mi:ss'))                                                                                                                                                                                   
+
+19 rows selected.
+
+SQL> 
+SQL> -- The query result itself
+SQL> SELECT obs_month, ROUND(AVG(price_rwf), 2) AS avg_price_rwf
+  2  FROM   price_observation
+  3  WHERE  commodity_id = 51
+  4  AND    obs_month >= DATE '2025-01-01'
+  5  GROUP  BY obs_month
+  6  ORDER  BY obs_month;
+
+OBS_MONTH AVG_PRICE_RWF                                                                                                                                                                                                               
+--------- -------------                                                                                                                                                                                                               
+01-JAN-25         585.7                                                                                                                                                                                                               
+01-FEB-25        488.84                                                                                                                                                                                                               
+01-MAR-25        433.57                                                                                                                                                                                                               
+01-APR-25        482.41                                                                                                                                                                                                               
+01-MAY-25        495.91                                                                                                                                                                                                               
+01-JUN-25        528.44                                                                                                                                                                                                               
+01-JUL-25        530.62                                                                                                                                                                                                               
+01-AUG-25         565.5                                                                                                                                                                                                               
+01-SEP-25        602.26                                                                                                                                                                                                               
+01-OCT-25        641.83                                                                                                                                                                                                               
+01-NOV-25        629.44                                                                                                                                                                                                               
+01-DEC-25        669.93                                                                                                                                                                                                               
+01-JAN-26        630.63                                                                                                                                                                                                               
+01-FEB-26        612.94                                                                                                                                                                                                               
+01-MAR-26        547.38                                                                                                                                                                                                               
+01-APR-26        556.78                                                                                                                                                                                                               
+01-MAY-26        573.48                                                                                                                                                                                                               
+01-JUN-26        563.14                                                                                                                                                                                                               
+01-JUL-26           554                                                                                                                                                                                                               
+01-AUG-26         573.7                                                                                                                                                                                                               
+
+20 rows selected.
+
+SQL> 
+SQL> -- Function-based index in use
+SQL> EXPLAIN PLAN SET STATEMENT_ID = 'FBI' FOR
+  2  SELECT market_id, market_name FROM market WHERE UPPER(market_name) = 'MUGERA';
+
+Explained.
+
+SQL> SELECT * FROM TABLE(DBMS_XPLAN.DISPLAY(NULL, 'FBI', 'BASIC +PREDICATE'));
+
+PLAN_TABLE_OUTPUT                                                                                                                                                                                                                     
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+Plan hash value: 1669942077                                                                                                                                                                                                           
+                                                                                                                                                                                                                                      
+----------------------------------------------------------------------------                                                                                                                                                          
+| Id  | Operation                           | Name                         |                                                                                                                                                          
+----------------------------------------------------------------------------                                                                                                                                                          
+|   0 | SELECT STATEMENT                    |                              |                                                                                                                                                          
+|   1 |  TABLE ACCESS BY INDEX ROWID BATCHED| MARKET                       |                                                                                                                                                          
+|*  2 |   INDEX RANGE SCAN                  | IDX_MARKET_MARKET_NAME_UPPER |                                                                                                                                                          
+----------------------------------------------------------------------------                                                                                                                                                          
+                                                                                                                                                                                                                                      
+Predicate Information (identified by operation id):                                                                                                                                                                                   
+---------------------------------------------------                                                                                                                                                                                   
+                                                                                                                                                                                                                                      
+   2 - access(UPPER("MARKET_NAME")='MUGERA')                                                                                                                                                                                          
+
+14 rows selected.
+
+SQL> 
+SQL> -- ===========================================================================
+SQL> -- Every index, its columns and tablespace
+SQL> -- ===========================================================================
+SQL> COLUMN index_name	    FORMAT A50
+SQL> COLUMN table_name	    FORMAT A18
+SQL> COLUMN columns	    FORMAT A45
+SQL> COLUMN tablespace_name FORMAT A15
+SQL> COLUMN uniqueness	    FORMAT A9
+SQL> SELECT i.table_name, i.index_name, i.uniqueness, i.tablespace_name,
+  2  	    LISTAGG(c.column_name, ', ') WITHIN GROUP (ORDER BY c.column_position) AS columns
+  3  FROM   user_indexes i
+  4  JOIN   user_ind_columns c ON c.index_name = i.index_name
+  5  WHERE  i.table_name NOT LIKE 'STG%'
+  6  GROUP  BY i.table_name, i.index_name, i.uniqueness, i.tablespace_name
+  7  ORDER  BY i.table_name, i.index_name;
+
+TABLE_NAME         INDEX_NAME                                         UNIQUENES TABLESPACE_NAME COLUMNS                                                                                                                               
+------------------ -------------------------------------------------- --------- --------------- ---------------------------------------------                                                                                         
+AUDIT_LOG          PK_AUDIT_LOG                                       UNIQUE    PRICEWATCH_IDX  AUDIT_ID                                                                                                                              
+CATEGORY           PK_CATEGORY                                        UNIQUE    PRICEWATCH_IDX  CATEGORY_ID                                                                                                                           
+CATEGORY           UQ_CATEGORY_CATEGORY_NAME                          UNIQUE    PRICEWATCH_IDX  CATEGORY_NAME                                                                                                                         
+COMMODITY          IDX_COMMODITY_CATEGORY_ID                          NONUNIQUE PRICEWATCH_IDX  CATEGORY_ID                                                                                                                           
+COMMODITY          IDX_COMMODITY_UNIT_ID                              NONUNIQUE PRICEWATCH_IDX  UNIT_ID                                                                                                                               
+COMMODITY          PK_COMMODITY                                       UNIQUE    PRICEWATCH_IDX  COMMODITY_ID                                                                                                                          
+COMMODITY          UQ_COMMODITY_COMMODITY_NAME                        UNIQUE    PRICEWATCH_IDX  COMMODITY_NAME                                                                                                                        
+DISTRICT           IDX_DISTRICT_PROVINCE_ID                           NONUNIQUE PRICEWATCH_IDX  PROVINCE_ID                                                                                                                           
+DISTRICT           PK_DISTRICT                                        UNIQUE    PRICEWATCH_IDX  DISTRICT_ID                                                                                                                           
+DISTRICT           UQ_DISTRICT_DISTRICT_NAME                          UNIQUE    PRICEWATCH_IDX  DISTRICT_NAME                                                                                                                         
+EXCHANGE_RATE      PK_EXCHANGE_RATE                                   UNIQUE    PRICEWATCH_IDX  RATE_MONTH                                                                                                                            
+MARKET             IDX_MARKET_DISTRICT_ID                             NONUNIQUE PRICEWATCH_IDX  DISTRICT_ID                                                                                                                           
+MARKET             IDX_MARKET_MARKET_NAME_UPPER                       NONUNIQUE PRICEWATCH_IDX  SYS_NC00006$                                                                                                                          
+MARKET             PK_MARKET                                          UNIQUE    PRICEWATCH_IDX  MARKET_ID                                                                                                                             
+MARKET             UQ_MARKET_MARKET_NAME                              UNIQUE    PRICEWATCH_IDX  MARKET_NAME                                                                                                                           
+OBSERVATION_FLAG   IDX_OBSERVATION_FLAG_FLAG_ID                       NONUNIQUE PRICEWATCH_IDX  FLAG_ID                                                                                                                               
+OBSERVATION_FLAG   PK_OBSERVATION_FLAG                                UNIQUE    PRICEWATCH_IDX  OBSERVATION_ID, FLAG_ID                                                                                                               
+PRICE_ALERT        IDX_PRICE_ALERT_OBSERVATION_ID                     NONUNIQUE PRICEWATCH_IDX  OBSERVATION_ID                                                                                                                        
+PRICE_ALERT        IDX_PRICE_ALERT_STATUS                             NONUNIQUE PRICEWATCH_IDX  STATUS                                                                                                                                
+PRICE_ALERT        PK_PRICE_ALERT                                     UNIQUE    PRICEWATCH_IDX  ALERT_ID                                                                                                                              
+PRICE_FLAG         PK_PRICE_FLAG                                      UNIQUE    PRICEWATCH_IDX  FLAG_ID                                                                                                                               
+PRICE_FLAG         UQ_PRICE_FLAG_FLAG_NAME                            UNIQUE    PRICEWATCH_IDX  FLAG_NAME                                                                                                                             
+PRICE_OBSERVATION  IDX_PRICE_OBSERVATION_COMMODITY_ID_OBS_MONTH       NONUNIQUE PRICEWATCH_IDX  COMMODITY_ID, OBS_MONTH                                                                                                               
+PRICE_OBSERVATION  IDX_PRICE_OBSERVATION_OBS_MONTH                    NONUNIQUE PRICEWATCH_IDX  OBS_MONTH                                                                                                                             
+PRICE_OBSERVATION  IDX_PRICE_OBSERVATION_PRICE_TYPE_ID                NONUNIQUE PRICEWATCH_IDX  PRICE_TYPE_ID                                                                                                                         
+PRICE_OBSERVATION  PK_PRICE_OBSERVATION                               UNIQUE    PRICEWATCH_IDX  OBSERVATION_ID                                                                                                                        
+PRICE_OBSERVATION  UQ_PRICE_OBSERVATION_MARKET_COMMODITY_TYPE_MONTH   UNIQUE    PRICEWATCH_IDX  MARKET_ID, COMMODITY_ID, PRICE_TYPE_ID, OBS_M                                                                                         
+                                                                                                ONTH                                                                                                                                  
+                                                                                                                                                                                                                                      
+PRICE_THRESHOLD    PK_PRICE_THRESHOLD                                 UNIQUE    PRICEWATCH_IDX  COMMODITY_ID                                                                                                                          
+PRICE_TYPE         PK_PRICE_TYPE                                      UNIQUE    PRICEWATCH_IDX  PRICE_TYPE_ID                                                                                                                         
+PRICE_TYPE         UQ_PRICE_TYPE_PRICE_TYPE_NAME                      UNIQUE    PRICEWATCH_IDX  PRICE_TYPE_NAME                                                                                                                       
+PROVINCE           PK_PROVINCE                                        UNIQUE    PRICEWATCH_IDX  PROVINCE_ID                                                                                                                           
+PROVINCE           UQ_PROVINCE_PROVINCE_NAME                          UNIQUE    PRICEWATCH_IDX  PROVINCE_NAME                                                                                                                         
+UNIT               PK_UNIT                                            UNIQUE    PRICEWATCH_IDX  UNIT_ID                                                                                                                               
+UNIT               UQ_UNIT_UNIT_NAME                                  UNIQUE    PRICEWATCH_IDX  UNIT_NAME                                                                                                                             
+
+34 rows selected.
+
+SQL> 
+SQL> -- The expression behind the function-based index (shown above as SYS_NC... column)
+SQL> COLUMN column_expression FORMAT A30
+SQL> SELECT index_name, column_expression FROM user_ind_expressions;
+
+INDEX_NAME                                         COLUMN_EXPRESSION                                                                                                                                                                  
+-------------------------------------------------- ------------------------------                                                                                                                                                     
+IDX_MARKET_MARKET_NAME_UPPER                       UPPER("MARKET_NAME")                                                                                                                                                               
+
+SQL> 
+SQL> SPOOL OFF

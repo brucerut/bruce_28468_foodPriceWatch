@@ -1,0 +1,240 @@
+SQL> 
+SQL> COLUMN pdb      FORMAT A28
+SQL> COLUMN username FORMAT A12
+SQL> SELECT SYS_CONTEXT('USERENV', 'CON_NAME') AS pdb, USER AS username,
+  2  	    TO_CHAR(SYSDATE, 'YYYY-MM-DD HH24:MI:SS') AS run_at
+  3  FROM   dual;
+
+PDB                          USERNAME     RUN_AT                                                                                                                                                                            
+---------------------------- ------------ -------------------                                                                                                                                                               
+C_28468_BRUCE_PRICEWATCH_DB  BRUCE_ADMIN  2026-11-25 13:13:18                                                                                                                                                               
+
+SQL> 
+SQL> WHENEVER SQLERROR EXIT FAILURE
+SQL> 
+SQL> -- ---------------------------------------------------------------------------
+SQL> -- 1. Reporting view: one readable row per price, with names instead of ids
+SQL> --    and the USD price calculated from EXCHANGE_RATE (usdprice is not stored).
+SQL> --    WITH READ ONLY: it is for reports and Power BI; nobody should be able to
+SQL> --    change prices through a 9-table join.
+SQL> -- ---------------------------------------------------------------------------
+SQL> CREATE OR REPLACE VIEW vw_price_report AS
+  2  SELECT o.observation_id,
+  3  	    o.obs_month,
+  4  	    p.province_name,
+  5  	    d.district_name,
+  6  	    m.market_name,
+  7  	    c.category_name,
+  8  	    k.commodity_name,
+  9  	    u.unit_name,
+ 10  	    t.price_type_name,
+ 11  	    o.price_rwf,
+ 12  	    ROUND(o.price_rwf / r.rwf_per_usd, 2) AS price_usd
+ 13  FROM   price_observation o
+ 14  JOIN   market m	    ON m.market_id     = o.market_id
+ 15  LEFT   JOIN district d ON d.district_id   = m.district_id
+ 16  LEFT   JOIN province p ON p.province_id   = d.province_id
+ 17  JOIN   commodity k     ON k.commodity_id  = o.commodity_id
+ 18  JOIN   category c	    ON c.category_id   = k.category_id
+ 19  JOIN   unit u	    ON u.unit_id       = k.unit_id
+ 20  JOIN   price_type t    ON t.price_type_id = o.price_type_id
+ 21  LEFT   JOIN exchange_rate r ON r.rate_month = o.obs_month
+ 22  WITH READ ONLY CONSTRAINT ro_vw_price_report;
+
+View created.
+
+SQL> 
+SQL> -- ---------------------------------------------------------------------------
+SQL> -- 2. Summary view: national picture per commodity, price type and month
+SQL> -- ---------------------------------------------------------------------------
+SQL> CREATE OR REPLACE VIEW vw_monthly_commodity_summary AS
+  2  SELECT k.commodity_name,
+  3  	    t.price_type_name,
+  4  	    o.obs_month,
+  5  	    COUNT(*)			 AS markets_reporting,
+  6  	    ROUND(AVG(o.price_rwf), 2)	 AS avg_price_rwf,
+  7  	    MIN(o.price_rwf)		 AS min_price_rwf,
+  8  	    MAX(o.price_rwf)		 AS max_price_rwf
+  9  FROM   price_observation o
+ 10  JOIN   commodity k  ON k.commodity_id  = o.commodity_id
+ 11  JOIN   price_type t ON t.price_type_id = o.price_type_id
+ 12  GROUP  BY k.commodity_name, t.price_type_name, o.obs_month;
+
+View created.
+
+SQL> 
+SQL> -- ---------------------------------------------------------------------------
+SQL> -- 3. Summary view: how much each district reports, per commodity category
+SQL> -- ---------------------------------------------------------------------------
+SQL> CREATE OR REPLACE VIEW vw_district_category_summary AS
+  2  SELECT NVL(d.district_name, '(unknown)') AS district_name,
+  3  	    c.category_name,
+  4  	    COUNT(*)			      AS observations,
+  5  	    COUNT(DISTINCT o.market_id)       AS markets,
+  6  	    MIN(o.obs_month)		      AS first_month,
+  7  	    MAX(o.obs_month)		      AS last_month
+  8  FROM   price_observation o
+  9  JOIN   market m	    ON m.market_id    = o.market_id
+ 10  LEFT   JOIN district d ON d.district_id  = m.district_id
+ 11  JOIN   commodity k     ON k.commodity_id = o.commodity_id
+ 12  JOIN   category c	    ON c.category_id  = k.category_id
+ 13  GROUP  BY NVL(d.district_name, '(unknown)'), c.category_name;
+
+View created.
+
+SQL> 
+SQL> -- ---------------------------------------------------------------------------
+SQL> -- 4. Protected data-entry view: the data entry officer enters RETAIL prices
+SQL> --    (Phase I process). WITH CHECK OPTION rejects any insert or update through
+SQL> --    this view that would create a row the view cannot see (e.g. Wholesale).
+SQL> -- ---------------------------------------------------------------------------
+SQL> CREATE OR REPLACE VIEW vw_retail_price_entry AS
+  2  SELECT observation_id, market_id, commodity_id, price_type_id, obs_month, price_rwf
+  3  FROM   price_observation
+  4  WHERE  price_type_id = 1	-- 1 = Retail (PRICE_TYPE ids are fixed, see 07_load_tables.sql)
+  5  WITH CHECK OPTION CONSTRAINT ck_vw_retail_price_entry;
+
+View created.
+
+SQL> 
+SQL> WHENEVER SQLERROR CONTINUE
+SQL> 
+SQL> COLUMN view_name FORMAT A30
+SQL> COLUMN read_only FORMAT A9
+SQL> SELECT view_name, read_only FROM user_views ORDER BY view_name;
+
+VIEW_NAME                      READ_ONLY                                                                                                                                                                                    
+------------------------------ ---------                                                                                                                                                                                    
+VW_DISTRICT_CATEGORY_SUMMARY   N                                                                                                                                                                                            
+VW_MONTHLY_COMMODITY_SUMMARY   N                                                                                                                                                                                            
+VW_PRICE_REPORT                Y                                                                                                                                                                                            
+VW_RETAIL_PRICE_ENTRY          N                                                                                                                                                                                            
+
+SQL> 
+SQL> -- ===========================================================================
+SQL> -- Query each view
+SQL> -- ===========================================================================
+SQL> COLUMN province_name   FORMAT A16
+SQL> COLUMN district_name   FORMAT A13
+SQL> COLUMN market_name     FORMAT A10
+SQL> COLUMN category_name   FORMAT A21
+SQL> COLUMN commodity_name  FORMAT A40
+SQL> COLUMN unit_name	    FORMAT A4
+SQL> COLUMN price_type_name FORMAT A9
+SQL> 
+SQL> -- 1. Reporting view: Mugera market, January 2025
+SQL> SELECT obs_month, district_name, market_name, commodity_name, unit_name,
+  2  	    price_type_name, price_rwf, price_usd
+  3  FROM   vw_price_report
+  4  WHERE  market_name = 'Mugera' AND obs_month = DATE '2025-01-01'
+  5  ORDER  BY commodity_name;
+
+OBS_MONTH  DISTRICT_NAME MARKET_NAM COMMODITY_NAME                           UNIT PRICE_TYP  PRICE_RWF  PRICE_USD                                                                                                           
+---------- ------------- ---------- ---------------------------------------- ---- --------- ---------- ----------                                                                                                           
+2025-01-01 Gatsibo       Mugera     Bananas                                  KG   Retail           400        .29                                                                                                           
+2025-01-01 Gatsibo       Mugera     Beans (dry)                              KG   Retail        756.13        .55                                                                                                           
+2025-01-01 Gatsibo       Mugera     Cabbage                                  KG   Retail           175        .13                                                                                                           
+2025-01-01 Gatsibo       Mugera     Cassava                                  KG   Retail           375        .27                                                                                                           
+2025-01-01 Gatsibo       Mugera     Cassava flour                            KG   Retail           800        .58                                                                                                           
+2025-01-01 Gatsibo       Mugera     Cassava leaves                           KG   Retail           550         .4                                                                                                           
+2025-01-01 Gatsibo       Mugera     Fish (dry)                               KG   Retail          3000       2.18                                                                                                           
+2025-01-01 Gatsibo       Mugera     Maize                                    KG   Retail        433.33        .32                                                                                                           
+2025-01-01 Gatsibo       Mugera     Maize flour                              KG   Retail        916.91        .67                                                                                                           
+2025-01-01 Gatsibo       Mugera     Meat (beef)                              KG   Retail          5000       3.64                                                                                                           
+2025-01-01 Gatsibo       Mugera     Oil                                      L    Retail       2754.41       2.01                                                                                                           
+2025-01-01 Gatsibo       Mugera     Oil (palm)                               L    Retail          3300        2.4                                                                                                           
+2025-01-01 Gatsibo       Mugera     Potatoes                                 KG   Retail           375        .27                                                                                                           
+2025-01-01 Gatsibo       Mugera     Potatoes (Irish)                         KG   Retail           425        .31                                                                                                           
+2025-01-01 Gatsibo       Mugera     Rice (imported)                          KG   Retail          1400       1.02                                                                                                           
+2025-01-01 Gatsibo       Mugera     Rice (imported, Tanzanian)               KG   Retail       1247.06        .91                                                                                                           
+2025-01-01 Gatsibo       Mugera     Rice (local)                             KG   Retail        981.62        .71                                                                                                           
+2025-01-01 Gatsibo       Mugera     Rice (long grain, high quality, local)   KG   Retail          1200        .87                                                                                                           
+2025-01-01 Gatsibo       Mugera     Salt                                     KG   Retail           600        .44                                                                                                           
+2025-01-01 Gatsibo       Mugera     Sorghum                                  KG   Retail           575        .42                                                                                                           
+2025-01-01 Gatsibo       Mugera     Sugar                                    KG   Retail          1700       1.24                                                                                                           
+
+21 rows selected.
+
+SQL> 
+SQL> -- 2. Summary view: retail Maize, national figures, Oct 2024 - Mar 2025
+SQL> SELECT commodity_name, obs_month, markets_reporting, avg_price_rwf, min_price_rwf, max_price_rwf
+  2  FROM   vw_monthly_commodity_summary
+  3  WHERE  commodity_name = 'Maize' AND price_type_name = 'Retail'
+  4  AND    obs_month BETWEEN DATE '2024-10-01' AND DATE '2025-03-01'
+  5  ORDER  BY obs_month;
+
+COMMODITY_NAME                           OBS_MONTH  MARKETS_REPORTING AVG_PRICE_RWF MIN_PRICE_RWF MAX_PRICE_RWF                                                                                                             
+---------------------------------------- ---------- ----------------- ------------- ------------- -------------                                                                                                             
+Maize                                    2024-10-01                21        485.86           300           600                                                                                                             
+Maize                                    2024-11-01                25        542.73           400         697.5                                                                                                             
+Maize                                    2024-12-01                21        581.71           400        686.33                                                                                                             
+Maize                                    2025-01-01                21         585.7        433.33           700                                                                                                             
+Maize                                    2025-02-01                22        488.84           400           600                                                                                                             
+Maize                                    2025-03-01                24        433.57           350        596.88                                                                                                             
+
+6 rows selected.
+
+SQL> 
+SQL> -- 3. Summary view: the 10 districts and categories with the most observations
+SQL> SELECT district_name, category_name, observations, markets, first_month, last_month
+  2  FROM   vw_district_category_summary
+  3  ORDER  BY observations DESC
+  4  FETCH FIRST 10 ROWS ONLY;
+
+DISTRICT_NAME CATEGORY_NAME         OBSERVATIONS    MARKETS FIRST_MONT LAST_MONTH                                                                                                                                           
+------------- --------------------- ------------ ---------- ---------- ----------                                                                                                                                           
+Nyamagabe     cereals and tubers            5686          5 2008-01-01 2026-08-01                                                                                                                                           
+Kirehe        cereals and tubers            5244         11 2008-01-01 2026-08-01                                                                                                                                           
+Gatsibo       cereals and tubers            5041          9 2008-01-01 2026-08-01                                                                                                                                           
+Gicumbi       cereals and tubers            4927          8 2008-01-01 2021-10-01                                                                                                                                           
+Gisagara      cereals and tubers            4602          6 2008-01-01 2026-08-01                                                                                                                                           
+Karongi       cereals and tubers            4460          6 2012-04-01 2026-08-01                                                                                                                                           
+Huye          vegetables and fruits         4302          8 2008-01-01 2015-12-01                                                                                                                                           
+Gicumbi       vegetables and fruits         3945          8 2008-01-01 2021-10-01                                                                                                                                           
+Gakenke       vegetables and fruits         3911          5 2008-01-01 2015-12-01                                                                                                                                           
+Nyarugenge    vegetables and fruits         3826          5 2008-01-01 2025-10-01                                                                                                                                           
+
+10 rows selected.
+
+SQL> 
+SQL> -- 4. Protected view: latest retail entries
+SQL> SELECT * FROM vw_retail_price_entry ORDER BY observation_id DESC FETCH FIRST 5 ROWS ONLY;
+
+OBSERVATION_ID  MARKET_ID COMMODITY_ID PRICE_TYPE_ID OBS_MONTH   PRICE_RWF                                                                                                                                                  
+-------------- ---------- ------------ ------------- ---------- ----------                                                                                                                                                  
+        157793       2376          262             1 2026-08-01    1122.22                                                                                                                                                  
+        157792       2376          137             1 2026-08-01    4111.11                                                                                                                                                  
+        157791       2376          185             1 2026-08-01        800                                                                                                                                                  
+        157790       2376          379             1 2026-08-01    1611.11                                                                                                                                                  
+        157789       2376           71             1 2026-08-01    1022.22                                                                                                                                                  
+
+SQL> 
+SQL> -- ===========================================================================
+SQL> -- The protections work (each statement below must FAIL)
+SQL> -- ===========================================================================
+SQL> -- READ ONLY: no DML through the reporting view -> ORA-42399
+SQL> UPDATE vw_price_report SET price_rwf = 1 WHERE observation_id = 152725;
+UPDATE vw_price_report SET price_rwf = 1 WHERE observation_id = 152725
+                           *
+ERROR at line 1:
+ORA-42399: cannot perform a DML operation on a read-only view 
+
+
+SQL> 
+SQL> -- CHECK OPTION: a Wholesale price (price_type_id 2) cannot be entered through
+SQL> -- the retail view -> ORA-01402
+SQL> INSERT INTO vw_retail_price_entry (market_id, commodity_id, price_type_id, obs_month, price_rwf)
+  2  VALUES (2374, 51, 2, DATE '2026-09-01', 450);
+INSERT INTO vw_retail_price_entry (market_id, commodity_id, price_type_id, obs_month, price_rwf)
+            *
+ERROR at line 1:
+ORA-01402: view WITH CHECK OPTION where-clause violation 
+
+
+SQL> 
+SQL> ROLLBACK;
+
+Rollback complete.
+
+SQL> 
+SQL> SPOOL OFF

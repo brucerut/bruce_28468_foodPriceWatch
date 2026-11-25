@@ -198,7 +198,7 @@ These come from the Phase I process, not from the CSV, and are already in 3NF:
 | PRICE_ALERT | Alerts created by `generate_alerts` and their status (OPEN, CONFIRMED, FALSE_ALARM, CLOSED) | PRICE_OBSERVATION 1 → 0..N |
 | AUDIT_LOG | Every insert, update, delete and denied attempt on price data | none (it must keep rows for deleted records too) |
 
-**Result:** 14 tables in 3NF: 11 hold the data from the raw file, and 3 support the PL/SQL rules. The diagram is in [erd.png](erd.png), and every column is listed in the [data dictionary](data_dictionary.md).
+**Result:** 14 tables in 3NF: 11 hold the data from the raw file, and 3 support the PL/SQL rules. The Phase II diagram is in [erd_phase2_logical.png](erd_phase2_logical.png) (the final Oracle ERD from Phase IV is [erd.png](erd.png)), and every column is listed in the [data dictionary](data_dictionary.md).
 
 ---
 
