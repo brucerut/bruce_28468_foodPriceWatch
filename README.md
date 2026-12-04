@@ -171,9 +171,31 @@ sqlplus /nolog @database/tests/08_constraint_tests.sql
 sqlplus /nolog @database/tests/09_cascade_tests.sql
 sqlplus /nolog @database/tests/10_validation.sql
 sqlplus /nolog @queries/test_queries.sql
-```
 
+```
 ![Final ERD](docs/design/erd.png)
+## Phase V – PL/SQL Development
+
+Implements the core business logic, spike detection, bulk processing, transaction control, window-function analytics, and test suites on top of the Phase IV schema.
+
+| Component | Summary |
+|---|---|
+| **Functions (4)** | `fn_get_threshold_pct`, `fn_price_usd`, `fn_pct_change`, `fn_validate_observation` |
+| **Procedures (4)** | `sp_record_price`, `sp_correct_observation`, `sp_resolve_alert`, `sp_generate_alerts_bulk` (explicit cursor + `BULK COLLECT` + `FORALL`) |
+| **Package (1)** | `pkg_price_watch` (`01_pkg_price_watch_spec.sql`, `02_pkg_price_watch_body.sql` with private helper `priv_compute_pct_delta`) |
+| **Analytics (4)** | Window-function queries in `plsql/analytics/` (`LAG`, ranking, cumulative `SUM() OVER`, and rolling `AVG() OVER`) |
+| **Testing & Rollback** | Test scripts and recorded results in `tests/` (`01_test_functions` through `04_test_rollback_proof`) |
+| **Compilation Proof** | `screenshots/01_plsql_compilation_valid.jpg` (all 10 PL/SQL objects `VALID` with zero errors) |
+
+| Deliverable | Files |
+|---|---|
+| Design answers (8 questions) | [plsql/README.md](plsql/README.md) |
+| Functions, procedures & package | `plsql/functions/`, `plsql/procedures/`, `plsql/packages/` |
+| Window-function analytics | `plsql/analytics/` |
+| Test scripts & result logs | `tests/` |
+| Compilation proof | [screenshots/01_plsql_compilation_valid.jpg](screenshots/01_plsql_compilation_valid.jpg) |
+
+
 
 ## Repository structure
 ```
@@ -185,6 +207,8 @@ database/ddl/             Phase IV tables, constraints, indexes, views
 database/dml/             Phase IV staging load (SQL*Loader), cleaning, loading
 database/tests/           Phase IV constraint, delete-rule and validation tests
 queries/                  Phase IV test queries
+plsql/                    Phase V design answers (README.md), functions, procedures, packages, analytics
+tests/                    Phase V test scripts (01-04) and recorded expected vs. actual results (*_results.md)
 screenshots/              query output (p4_* = Phase IV) and EM Express screenshots
 docs/research/            research_log.md
 docs/proposal/            proposal (max 2 pages)
