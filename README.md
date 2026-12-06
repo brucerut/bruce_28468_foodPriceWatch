@@ -196,20 +196,32 @@ Implements the core business logic, spike detection, bulk processing, transactio
 | Compilation proof | [screenshots/01_plsql_compilation_valid.jpg](screenshots/01_plsql_compilation_valid.jpg) |
 
 
+## Phase VI – Auditing, Business Rule Guards, SQL Tracing & Security
+
+- **PL/SQL Auditing & Rule Enforcement:** `plsql/triggers/01_audit_and_rule_guard.sql` (`OPERATION_AUDIT_LOG`, `FN_IS_OPERATION_ALLOWED`, `SP_LOG_AND_BLOCK` with `PRAGMA AUTONOMOUS_TRANSACTION`, `TRG_PRICE_OBS_DML_GUARD`, `TRG_PRICE_ALERT_DML_GUARD`, and `TRG_PRICE_OBS_COMPOUND`)
+- **Traced Workloads & Security Verification:** `queries/01_traced_transactions.sql` and `queries/02_security_and_injection_tests.sql`
+- **TKPROF Performance Traces:** `trace/tx1_analytic_obs.prf` and `trace/tx2_plsql_agg.prf`
+- **Verification Screenshots:** `screenshots/`
+- **Technical Report:** `docs/phase6_report.pdf`
+
+
+
 
 ## Repository structure
-```
+```text
 data/raw/                 raw WFP CSV files, exactly as downloaded
 data/dataset_card.md      source, licence, size and data quality report
 docs/design/              Phase II normalization; Phase IV final ERD and data dictionary
+docs/phase6_report.pdf    Phase VI technical report (auditing, TKPROF, security)
 database/setup/           Phase III SQL scripts 01-05 (PDB, user, tablespaces, archive log, verify)
 database/ddl/             Phase IV tables, constraints, indexes, views
-database/dml/             Phase IV staging load (SQL*Loader), cleaning, loading
+database/dml/             Phase IV staging load (SQLLoader), cleaning, loading
 database/tests/           Phase IV constraint, delete-rule and validation tests
-queries/                  Phase IV test queries
-plsql/                    Phase V design answers (README.md), functions, procedures, packages, analytics
-tests/                    Phase V test scripts (01-04) and recorded expected vs. actual results (*_results.md)
-screenshots/              query output (p4_* = Phase IV) and EM Express screenshots
+queries/                  Phase IV test queries; Phase VI traced workloads & security tests
+plsql/                    Phase V design answers (README.md), functions, procedures, packages, analytics & Phase VI triggers
+trace/                    Phase VI TKPROF formatted SQL trace reports (tx1_analytic_obs.prf, tx2_plsql_agg.prf)
+tests/                    Phase V test scripts (01-04) and recorded expected vs. actual results (_results.md)
+screenshots/              query output, EM Express, and Phase V/VI verification screenshots
 docs/research/            research_log.md
 docs/proposal/            proposal (max 2 pages)
 docs/presentation/        Phase 0 slides
