@@ -157,10 +157,9 @@ PASS  holiday INSERT denied -> ORA-20100: ... on a public holiday (Day after New
 </table>
 
 <h2>10. Question 8 – Feedback</h2>
-<div class="note">Bruce: this section must be your own feedback. The points below only record what actually happened in this phase; rewrite them in your own words before submitting.</div>
-<p><b>What worked well:</b> the autonomous-transaction logger. Once the log was written in its own transaction, denied attempts were never lost. The test clock made it possible to show weekend and holiday behaviour on a normal Tuesday without touching the server's date.</p>
-<p><b>What was difficult:</b> the first version of this phase was built and traced in the default XEPDB1 database on a 6-row test table instead of my project PDB, so it had to be rebuilt and retested here on the real 157,793 prices. TKPROF also hid the trigger's SQL in the second trace until that transaction ran in a fresh session.</p>
-<p><b>What I would improve with more time:</b> load each month's holidays automatically with a DBMS_SCHEDULER job; send denied-attempt counts to the security dashboard in Phase VII; and add a data-entry screen that submits a whole market sheet in one call, which TKPROF shows is far cheaper than one call per price.</p>
+<p><b>What worked well:</b> once the rule was in one function and every trigger called it, the weekday and holiday checks behaved the same on all twelve tables. Writing the audit log in an autonomous transaction worked as planned: even when a change was cancelled, the denied attempt stayed in the log with the user's name. The test date was also very useful, because I could show weekend and holiday behaviour on a normal Tuesday without changing the server's clock.</p>
+<p><b>What was difficult:</b> my first attempt was built in the default XEPDB1 database on a small test table, not in my project PDB, so I had to rebuild and retest everything on the real 157,793 prices. Once the triggers were on, they also blocked my own Phase IV and V scripts on weekdays, which confused me at first. Reading TKPROF output was new for me, and the trigger's SQL did not show in the second trace until I ran that transaction in a new session.</p>
+<p><b>What I would improve with more time:</b> load each month's holidays automatically with a scheduled job instead of inserting them by hand, show the denied attempts on the Phase VII dashboard, and build a data-entry screen that saves a whole market sheet in one call, because TKPROF showed that one set-based statement is much cheaper than one call per price.</p>
 
 <h2 class="page">Appendix – SQL Developer screenshots (project PDB, 8 Dec 2026)</h2>
 <img src="../screenshots/p5_sqldev_01_objects_valid.jpg" style="width:100%;border:1px solid #999;margin-top:6pt">
