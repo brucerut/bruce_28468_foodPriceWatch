@@ -29,7 +29,7 @@ normalized form and automatically detects and reports abnormal price increases.
 
 ## Data source
 WFP – World Food Programme (2026). *Rwanda – Food Prices* [Data set]. Humanitarian Data Exchange.
-https://data.humdata.org/dataset/wfp-food-prices-for-rwanda. Licence: CC BY-IGO. See the [dataset card](data/dataset_card.md).
+https://data.humdata.org/dataset/wfp-food-prices-for-rwanda. Licence: CC BY-IGO. Size: 157,793 monthly prices (20.6 MB CSV, Jan 2000 – Aug 2026) and 320 markets (18 KB). See the [dataset card](data/dataset_card.md).
 
 ## Innovation
 **Option:** Analytics dashboard · **Tool:** Power BI Desktop 2.160 (November 2026), connected to the PDB · **Folder:** [innovation/](innovation/)
@@ -281,6 +281,7 @@ Run each script from the repository root with `sqlplus /nolog @<script>`. Each s
 3. **Phase V – PL/SQL:** `plsql/run_phase5.sql`, `tests/01_test_functions.sql` … `04_test_rollback_proof.sql`, `plsql/run_alert_job_2026.sql`, `plsql/run_analytics.sql`
 4. **Phase VI – rule, triggers, security:** `plsql/run_phase6.sql`, `queries/02_phase6_tests.sql`, `queries/01_traced_transactions.sql`, `queries/03_audit_log_queries.sql`
 5. **Phase VII – innovation:** `innovation/sql/01_bi_reader_and_views.sql` (asks for a password for `bi_reader`), then open `innovation/powerbi/FoodPriceWatch_Dashboard.pbix` in Power BI Desktop, sign in as `bi_reader` with **Database** credentials and press **Refresh**. Live demo: `innovation/sql/02_live_demo_denied_attempt.sql`, then **Refresh** again. Details: [innovation/README.md](innovation/README.md)
+6. **Final live demo (Task 6, steps 2–4):** `queries/04_final_demo.sql` shows the PDB name, runs `fn_pct_change`, `fn_price_usd` and `sp_record_price` (on a test Saturday, then rolled back), and a denied INSERT with its audit row.
 
 Once Phase VI is installed, the triggers block every data change on weekdays and holidays, including the Phase IV/V scripts that change data (as the rule requires). Run those before step 4, or on a weekend.
 
@@ -297,7 +298,7 @@ database/tests/           Phase IV constraint, delete-rule and validation tests
 plsql/                    Phase V functions, procedures, package, analytics, runners, design answers
 plsql/triggers/           Phase VI holidays, audit log, rule function, triggers, safe search, access control
 tests/                    Phase V test scripts and recorded results (expected vs. actual)
-queries/                  Phase IV test queries; Phase VI traces, tests and audit log queries
+queries/                  Phase IV test queries; Phase VI traces, tests and audit log queries; Phase VII demo
 trace/                    Phase VI TKPROF output for the two traced transactions
 screenshots/              output of every script (p4_*, p5_*, p6_*, p7_* = phase) and EM Express screenshots
 docs/research/            research_log.md
