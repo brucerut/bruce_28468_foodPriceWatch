@@ -161,4 +161,18 @@ PASS  holiday INSERT denied -> ORA-20100: ... on a public holiday (Day after New
 <p><b>What worked well:</b> the autonomous-transaction logger. Once the log was written in its own transaction, denied attempts were never lost. The test clock made it possible to show weekend and holiday behaviour on a normal Tuesday without touching the server's date.</p>
 <p><b>What was difficult:</b> the first version of this phase was built and traced in the default XEPDB1 database on a 6-row test table instead of my project PDB, so it had to be rebuilt and retested here on the real 157,793 prices. TKPROF also hid the trigger's SQL in the second trace until that transaction ran in a fresh session.</p>
 <p><b>What I would improve with more time:</b> load each month's holidays automatically with a DBMS_SCHEDULER job; send denied-attempt counts to the security dashboard in Phase VII; and add a data-entry screen that submits a whole market sheet in one call, which TKPROF shows is far cheaper than one call per price.</p>
+
+<h2 class="page">Appendix – SQL Developer screenshots (project PDB, 8 Dec 2026)</h2>
+<img src="../screenshots/p5_sqldev_01_objects_valid.jpg" style="width:100%;border:1px solid #999;margin-top:6pt">
+<div class="fig">Figure A1 – Phase V: the 10 functions, procedures and package compiled VALID in C_28468_BRUCE_PRICEWATCH_DB, 0 compilation errors (SQL Developer).</div>
+<img src="../screenshots/p5_sqldev_02_functions_procedures.jpg" style="width:100%;border:1px solid #999;margin-top:6pt">
+<div class="fig">Figure A2 – Phase V: functions and procedures run in SQL Developer on the project PDB.</div>
+<img src="../screenshots/p6_sqldev_03_weekday_denied_audit.jpg" style="width:100%;border:1px solid #999;margin-top:6pt">
+<div class="fig">Figure A3 – Weekday (Tuesday) INSERT denied with ORA-20100; the attempt is kept in OPERATION_AUDIT_LOG as DENIED.</div>
+<img src="../screenshots/p6_sqldev_04_weekend_holiday.jpg" style="width:100%;border:1px solid #999;margin-top:6pt">
+<div class="fig">Figure A4 – Test date on a Saturday: INSERT allowed; test date on a holiday: INSERT denied. Both attempts logged.</div>
+<img src="../screenshots/p6_sqldev_05_access_injection.jpg" style="width:100%;border:1px solid #999;margin-top:6pt">
+<div class="fig">Figure A5 – PW_CLERK and PW_ANALYST blocked from what their roles do not allow; the SQL injection inputs return 0 rows / ORA-20111.</div>
+<img src="../screenshots/p6_sqldev_06_clerk_denied_audit.jpg" style="width:100%;border:1px solid #999;margin-top:6pt">
+<div class="fig">Figure A6 – The clerk's denied attempt is in the audit log under the user name PW_CLERK.</div>
 </body></html>

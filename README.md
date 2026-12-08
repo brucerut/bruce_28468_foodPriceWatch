@@ -215,6 +215,8 @@ All objects are compiled and tested in **`c_28468_bruce_pricewatch_db`** on the 
 | SQL injection fails | PASS: `' OR '1'='1` returns 0 rows (the same text concatenated would return 157,793) |
 | TKPROF, two transactions | [`trace/tx1_row_by_row.prf`](trace/tx1_row_by_row.prf) vs [`trace/tx2_set_based.prf`](trace/tx2_set_based.prf): 511 vs 9 recursive executions, 0.19 s vs 0.01 s |
 
+SQL Developer screenshots (project PDB): [objects VALID](screenshots/p5_sqldev_01_objects_valid.jpg), [functions and procedures](screenshots/p5_sqldev_02_functions_procedures.jpg), [weekday denied + audit](screenshots/p6_sqldev_03_weekday_denied_audit.jpg), [weekend allowed / holiday denied](screenshots/p6_sqldev_04_weekend_holiday.jpg), [access control and SQL injection](screenshots/p6_sqldev_05_access_injection.jpg), [PW_CLERK denied in audit log](screenshots/p6_sqldev_06_clerk_denied_audit.jpg).
+
 Report with answers to all 8 questions: [docs/phase6_report.pdf](docs/phase6_report.pdf) (source: [docs/phase6_report.html](docs/phase6_report.html)). Audit log queries: [queries/03_audit_log_queries.sql](queries/03_audit_log_queries.sql).
 
 ## How to run everything, in order
