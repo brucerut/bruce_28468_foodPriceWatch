@@ -1,0 +1,68 @@
+
+PDB                          USERNAME     RUN_AT                                                                                                                                                        
+---------------------------- ------------ -------------------                                                                                                                                           
+C_28468_BRUCE_PRICEWATCH_DB  BRUCE_ADMIN  2026-12-08 18:07:45                                                                                                                                           
+
+1 row selected.
+
+
+View created.
+
+
+View created.
+
+
+View created.
+
+
+PL/SQL procedure successfully completed.
+
+
+Role created.
+
+
+Grant succeeded.
+
+
+Grant succeeded.
+
+
+Grant succeeded.
+
+
+Grant succeeded.
+
+
+User created.
+
+
+Grant succeeded.
+
+
+GRANTEE      PRIVILEGE  TABLE_NAME                                                                                                                                                                      
+------------ ---------- ----------------                                                                                                                                                                
+PW_BI_ROLE   SELECT     VW_BI_ALERTS                                                                                                                                                                    
+PW_BI_ROLE   SELECT     VW_BI_AUDIT                                                                                                                                                                     
+PW_BI_ROLE   SELECT     VW_BI_PRICES                                                                                                                                                                    
+
+3 rows selected.
+
+
+VIEW_NAME    ROWS_VISIBLE                                                                                                                                                                               
+------------ ------------                                                                                                                                                                               
+vw_bi_prices       157793                                                                                                                                                                               
+vw_bi_alerts          198                                                                                                                                                                               
+vw_bi_audit           223                                                                                                                                                                               
+
+3 rows selected.
+
+user BI_READER in C_28468_BRUCE_PRICEWATCH_DB                                                                                                                                                           
+read vw_bi_prices                 -> 157793 rows                                                                                                                                                        
+read the base table directly      -> ORA-00942: table or view does not exist                                                                                                                            
+DELETE through the view           -> ORA-01031: insufficient privileges                                                                                                                                 
+UPDATE an alert                   -> ORA-00942: table or view does not exist                                                                                                                            
+call sp_resolve_alert             -> ORA-06550: line 1, column 7:
+PLS-00201: identifier 'BRUCE_ADMIN.SP_RESOLVE_ALERT' must be declared                                                                 
+
+PL/SQL procedure successfully completed.
+
