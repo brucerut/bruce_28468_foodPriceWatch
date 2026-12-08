@@ -18,6 +18,7 @@
 --   4 drop constant columns             8 count two-value flags (split in 07)
 -- =============================================================================
 
+SET VERIFY OFF
 CONNECT bruce_admin/&&admin_pw@//localhost:1521/c_28468_bruce_pricewatch_db
 SET ECHO ON
 SET LINESIZE 200 PAGESIZE 100

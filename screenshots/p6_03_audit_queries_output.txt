@@ -1,0 +1,71 @@
+
+PDB                          USERNAME     RUN_AT                                                                                                                                                                                      
+---------------------------- ------------ -------------------                                                                                                                                                                         
+C_28468_BRUCE_PRICEWATCH_DB  BRUCE_ADMIN  2026-12-08 17:38:56                                                                                                                                                                         
+
+1 row selected.
+
+===== 1. Denied attempts per user per day (security monitoring)
+
+DAY        USERNAME     DENIED_ATTEMPTS                                                                                                                                                                                               
+---------- ------------ ---------------                                                                                                                                                                                               
+2026-12-08 BRUCE_ADMIN                6                                                                                                                                                                                               
+2026-12-08 PW_CLERK                   1                                                                                                                                                                                               
+
+2 rows selected.
+
+===== 2. Attempts per table, operation and result
+
+TABLE_NAME         OPERATION RESULT    ATTEMPTS                                                                                                                                                                                       
+------------------ --------- ------- ----------                                                                                                                                                                                       
+MARKET             UPDATE    DENIED           1                                                                                                                                                                                       
+OBSERVATION_FLAG   DELETE    ALLOWED          1                                                                                                                                                                                       
+PRICE_OBSERVATION  DELETE    ALLOWED          1                                                                                                                                                                                       
+PRICE_OBSERVATION  DELETE    DENIED           1                                                                                                                                                                                       
+PRICE_OBSERVATION  INSERT    ALLOWED          1                                                                                                                                                                                       
+PRICE_OBSERVATION  INSERT    DENIED           3                                                                                                                                                                                       
+PRICE_OBSERVATION  UPDATE    ALLOWED        203                                                                                                                                                                                       
+PRICE_OBSERVATION  UPDATE    DENIED           2                                                                                                                                                                                       
+
+8 rows selected.
+
+===== 3. Every DENIED attempt, newest first (who, when, which table, why)
+
+  AUDIT_ID USERNAME     ACTION_AT           TABLE_NAME         OPERATION RESULT  MESSAGE                                                                                                                                              
+---------- ------------ ------------------- ------------------ --------- ------- --------------------------------------------------------------------------------------------------------------                                       
+        11 PW_CLERK     2026-12-08 17:36:48 PRICE_OBSERVATION  INSERT    DENIED  INSERT on PRICE_OBSERVATION denied for PW_CLERK on Tuesday 8 Dec 2026: price data cannot be changed on weekday                                       
+                                                                                 s (Monday-Friday).                                                                                                                                   
+                                                                                                                                                                                                                                      
+        10 BRUCE_ADMIN  2026-12-08 17:36:48 PRICE_OBSERVATION  UPDATE    DENIED  UPDATE on PRICE_OBSERVATION denied for BRUCE_ADMIN on Tuesday 8 Dec 2026: price data cannot be changed on week                                       
+                                                                                 days (Monday-Friday).                                                                                                                                
+                                                                                                                                                                                                                                      
+         9 BRUCE_ADMIN  2026-12-08 17:36:48 PRICE_OBSERVATION  INSERT    DENIED  INSERT on PRICE_OBSERVATION denied for BRUCE_ADMIN on Saturday 2 Jan 2027: price data cannot be changed on a p                                       
+                                                                                 ublic holiday (Day after New Year's Day).                                                                                                            
+                                                                                                                                                                                                                                      
+         4 BRUCE_ADMIN  2026-12-08 17:36:48 MARKET             UPDATE    DENIED  UPDATE on MARKET denied for BRUCE_ADMIN on Tuesday 8 Dec 2026: price data cannot be changed on weekdays (Monda                                       
+                                                                                 y-Friday).                                                                                                                                           
+                                                                                                                                                                                                                                      
+         3 BRUCE_ADMIN  2026-12-08 17:36:48 PRICE_OBSERVATION  DELETE    DENIED  DELETE on PRICE_OBSERVATION denied for BRUCE_ADMIN on Tuesday 8 Dec 2026: price data cannot be changed on week                                       
+                                                                                 days (Monday-Friday).                                                                                                                                
+                                                                                                                                                                                                                                      
+         2 BRUCE_ADMIN  2026-12-08 17:36:48 PRICE_OBSERVATION  UPDATE    DENIED  UPDATE on PRICE_OBSERVATION denied for BRUCE_ADMIN on Tuesday 8 Dec 2026: price data cannot be changed on week                                       
+                                                                                 days (Monday-Friday).                                                                                                                                
+                                                                                                                                                                                                                                      
+         1 BRUCE_ADMIN  2026-12-08 17:36:48 PRICE_OBSERVATION  INSERT    DENIED  INSERT on PRICE_OBSERVATION denied for BRUCE_ADMIN on Tuesday 8 Dec 2026: price data cannot be changed on week                                       
+                                                                                 days (Monday-Friday).                                                                                                                                
+                                                                                                                                                                                                                                      
+
+7 rows selected.
+
+===== 4. Users who were denied more than once on the same day (possible misuse)
+
+USERNAME     DAY            DENIED                                                                                                                                                                                                    
+------------ ---------- ----------                                                                                                                                                                                                    
+BRUCE_ADMIN  2026-12-08          6                                                                                                                                                                                                    
+
+1 row selected.
+
+===== 5. Price change history kept by the compound trigger (AUDIT_LOG)
+
+no rows selected
+

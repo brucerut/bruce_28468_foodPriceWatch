@@ -11,6 +11,7 @@
 -- Run as     : bruce_admin:  sqlplus /nolog @database/tests/10_validation.sql
 -- =============================================================================
 
+SET VERIFY OFF
 CONNECT bruce_admin/&&admin_pw@//localhost:1521/c_28468_bruce_pricewatch_db
 SET ECHO ON
 SET LINESIZE 220 PAGESIZE 100

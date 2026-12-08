@@ -23,6 +23,10 @@ CREATE OR REPLACE PROCEDURE sp_record_price (
   v_existing_id   price_observation.observation_id%TYPE;
   e_null_counter  EXCEPTION;
 BEGIN
+  -- Savepoint first, so every error handler below can roll back to it
+  -- (ROLLBACK TO an unset savepoint raises ORA-01086 and hides the message).
+  SAVEPOINT sp_before_record_price;
+
   IF io_recorded_count IS NULL THEN
     RAISE e_null_counter;
   END IF;
@@ -40,7 +44,6 @@ BEGIN
   END IF;
 
   v_norm_month := TRUNC(p_obs_month, 'MM');
-  SAVEPOINT sp_before_record_price;
 
   BEGIN
     SELECT observation_id

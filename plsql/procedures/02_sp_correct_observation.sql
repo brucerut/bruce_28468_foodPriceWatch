@@ -53,6 +53,9 @@ EXCEPTION
     RAISE_APPLICATION_ERROR(-20033, 'Multiple rows matched observation ID ' || p_observation_id || '.');
   WHEN OTHERS THEN
     ROLLBACK TO sp_before_correct_obs;
+    IF SQLCODE BETWEEN -20999 AND -20000 THEN
+      RAISE;   -- keep business-rule messages (e.g. the Phase VI weekday rule)
+    END IF;
     RAISE_APPLICATION_ERROR(-20099, 'Failed to correct observation: ' || SUBSTR(SQLERRM, 1, 200));
 END sp_correct_observation;
 /

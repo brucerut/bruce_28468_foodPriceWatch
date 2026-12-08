@@ -1,0 +1,102 @@
+
+PDB                          USERNAME     RUN_AT                                                                                                                                                                                                          
+---------------------------- ------------ -------------------                                                                                                                                                                                             
+C_28468_BRUCE_PRICEWATCH_DB  BRUCE_ADMIN  2026-12-08 17:30:58                                                                                                                                                                                             
+
+1 row selected.
+
+Elapsed: 00:00:00.00
+===== Q1 (LAG): which market-commodity prices jumped above their threshold? (latest first)
+
+OBS_MON PREV_OB PROVINCE_NAME    DISTRICT_NAM MARKET_NAME      COMMODITY_NAME       UNIT PRICE_T PREV_MONTH_PRICE_RWF  PRICE_RWF MOM_PCT_CHANGE THRESHOLD_PCT  PRICE_USD                                                                                  
+------- ------- ---------------- ------------ ---------------- -------------------- ---- ------- -------------------- ---------- -------------- ------------- ----------                                                                                  
+2026-08 2026-06 Southern Provinc Gisagara     Kabuga           Beans (dry)          KG   Retail                   650        800          23.08            20       .544                                                                                  
+                e                                                                                                                                                                                                                                         
+                                                                                                                                                                                                                                                          
+2026-07 2026-06 Western Province Karongi      Kivuruga         Potatoes             KG   Retail                   200        400            100            25      .2729                                                                                  
+2026-07 2026-06 Eastern Province Kirehe       Kabeza           Cassava              KG   Retail                   500       1000            100            25      .6822                                                                                  
+2026-07 2026-06 Southern Provinc Nyamagabe    Gasarenda        Fish (dry)           KG   Retail                  3550       7000          97.18            25     4.7755                                                                                  
+                e                                                                                                                                                                                                                                         
+                                                                                                                                                                                                                                                          
+2026-07 2026-05 Eastern Province Kirehe       Nyamugari        Potatoes (Irish)     KG   Retail                   425        750          76.47            20      .5117                                                                                  
+2026-07 2026-06 Eastern Province Kirehe       Mahama (Camp)    Potatoes (Irish)     KG   Retail                442.86        725          63.71            20      .4946                                                                                  
+2026-07 2026-06 Western Province Karongi      Mubuga           Cassava leaves       KG   Retail                   500        800             60            25      .5458                                                                                  
+2026-07 2026-06 Eastern Province Kirehe       Kabeza           Cabbage              KG   Retail                   250        400             60            25      .2729                                                                                  
+2026-07 2026-06 Eastern Province Kirehe       Mahama (Camp)    Cassava              KG   Retail                   500        750             50            25      .5117                                                                                  
+2026-07 2026-02 Eastern Province Gatsibo      Ntungaruze       Cabbage              KG   Retail                   200        300             50            25      .2047                                                                                  
+2026-07 2025-09 Southern Provinc Gisagara     Kibirizi         Cabbage              KG   Retail                   200        300             50            25      .2047                                                                                  
+                e                                                                                                                                                                                                                                         
+                                                                                                                                                                                                                                                          
+2026-07 2026-06 Eastern Province Kirehe       Mahama (Camp)    Cassava leaves       KG   Retail                   300        450             50            25       .307                                                                                  
+
+12 rows selected. (rowlimit reached)
+
+Elapsed: 00:00:14.34
+===== Q2 (RANK / DENSE_RANK): which markets are most expensive in each province and month?
+
+OBS_MON PROVINCE_NAME    DISTRICT_NAM MARKET_NAME      COMMODITY_NAME       PRICE_T  PRICE_RWF HIGH_PRICE_DENSE_RANK HIGH_PRICE_RANK                                                                                                                      
+------- ---------------- ------------ ---------------- -------------------- ------- ---------- --------------------- ---------------                                                                                                                      
+2026-08 Eastern Province Kirehe       Kabeza           Rice (long grain, hi Retail        1300                     1               1                                                                                                                      
+                                                       gh quality, local)                                                                                                                                                                                 
+                                                                                                                                                                                                                                                          
+2026-08 Eastern Province Kirehe       Kigufi           Maize flour          Retail        1000                     1               1                                                                                                                      
+2026-08 Eastern Province Kirehe       Kigufi           Oil                  Retail        3500                     1               1                                                                                                                      
+2026-08 Eastern Province Kirehe       Kiyanzi          Maize flour          Retail        1000                     1               1                                                                                                                      
+2026-08 Eastern Province Kirehe       Mahama (Camp)    Beans (dry)          Retail     1018.75                     1               1                                                                                                                      
+2026-08 Eastern Province Kirehe       Mahama (Camp)    Maize flour          Retail        1000                     1               1                                                                                                                      
+2026-08 Eastern Province Gatsibo      Mugera           Rice (local)         Retail        1300                     1               1                                                                                                                      
+2026-08 Eastern Province Gatsibo      Nyabiheke (Camp) Oil                  Retail        3500                     1               1                                                                                                                      
+2026-08 Eastern Province Gatsibo      Nyabiheke (Camp) Rice (imported, Tanz Retail        1825                     1               1                                                                                                                      
+                                                       anian)                                                                                                                                                                                             
+                                                                                                                                                                                                                                                          
+2026-08 Eastern Province Gatsibo      Nyabiheke (Camp) Rice (local)         Retail        1300                     1               1                                                                                                                      
+2026-08 Eastern Province Gatsibo      Nyabiheke (Camp) Rice (imported)      Retail     1478.12                     1               1                                                                                                                      
+2026-08 Eastern Province Gatsibo      Nyabiheke (Camp) Maize                Retail      589.06                     1               1                                                                                                                      
+
+12 rows selected. (rowlimit reached)
+
+Elapsed: 00:00:00.77
+===== Q3 (SUM OVER): how are alerts accumulating per district?
+
+OBS_MON DISTRICT_NAM ALERTS_IN_MONTH CUMULATIVE_ALERTS AVG_SPIKE_PCT                                                                                                                                                                                      
+------- ------------ --------------- ----------------- -------------                                                                                                                                                                                      
+2026-08 Gisagara                   1                19         23.08                                                                                                                                                                                      
+2026-07 Kirehe                    13                61          49.6                                                                                                                                                                                      
+2026-07 Karongi                    6                55         45.97                                                                                                                                                                                      
+2026-07 Nyamagabe                  3                34         54.22                                                                                                                                                                                      
+2026-07 Gatsibo                    6                29         37.86                                                                                                                                                                                      
+2026-07 Gisagara                   1                18            50                                                                                                                                                                                      
+2026-06 Karongi                    6                49         58.57                                                                                                                                                                                      
+2026-06 Kirehe                     4                48            75                                                                                                                                                                                      
+2026-06 Nyamagabe                  3                31        193.08                                                                                                                                                                                      
+2026-06 Gatsibo                    1                23         22.22                                                                                                                                                                                      
+2026-06 Gisagara                   2                17         27.67                                                                                                                                                                                      
+2026-05 Kirehe                    11                44         39.26                                                                                                                                                                                      
+
+12 rows selected. (rowlimit reached)
+
+Elapsed: 00:00:00.03
+===== Q4 (AVG OVER + LAG): is today's price above its 3-month average?
+
+OBS_MON DISTRICT_NAM MARKET_NAME      COMMODITY_NAME       PRICE_T  PRICE_RWF PREV_MONTH_RWF ROLLING_3M_AVG_RWF DIFF_VS_3M_AVG_RWF                                                                                                                        
+------- ------------ ---------------- -------------------- ------- ---------- -------------- ------------------ ------------------                                                                                                                        
+2026-08 Nyamagabe    Kigeme (Camp)    Oil                  Retail        3675        3429.62            3498.76             176.24                                                                                                                        
+2026-08 Kirehe       Kabeza           Beans (dry)          Retail        1000            850             887.04             112.96                                                                                                                        
+2026-08 Karongi      Kivuruga         Oil                  Retail        4500           4500               4400                100                                                                                                                        
+2026-08 Nyamagabe    Gasarenda        Oil                  Retail        3200           3000               3100                100                                                                                                                        
+2026-08 Karongi      Karongi          Salt                 Retail         800         697.22             710.18              89.82                                                                                                                        
+2026-08 Nyamagabe    Kigeme           Rice (imported, Tanz Retail     1433.33        1229.41            1346.84              86.49                                                                                                                        
+                                      anian)                                                                                                                                                                                                              
+                                                                                                                                                                                                                                                          
+2026-08 Nyamagabe    Kigeme           Rice (local)         Retail     1177.78           1100             1096.3              81.48                                                                                                                        
+2026-08 Kirehe       Mahama (Camp)    Beans (dry)          Retail     1018.75         915.73             944.83              73.92                                                                                                                        
+2026-08 Karongi      Kivuruga         Rice (imported, Tanz Retail        2000           2000            1933.33              66.67                                                                                                                        
+                                      anian)                                                                                                                                                                                                              
+                                                                                                                                                                                                                                                          
+2026-08 Karongi      Kivuruga         Beans (dry)          Retail        1200           1200            1133.33              66.67                                                                                                                        
+2026-08 Karongi      Kivuruga         Rice (local)         Retail        1100           1100            1033.33              66.67                                                                                                                        
+2026-08 Kirehe       Mahama (Camp)    Rice (imported)      Retail        1400        1308.06            1336.02              63.98                                                                                                                        
+
+12 rows selected. (rowlimit reached)
+
+Elapsed: 00:00:01.42

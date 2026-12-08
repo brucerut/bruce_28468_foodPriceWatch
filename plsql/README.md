@@ -16,7 +16,7 @@ Each subprogram addresses a concrete business need in **Rwanda Food Price Watch*
 - **`fn_validate_observation` (Validation):** Checks whether a proposed observation has a valid positive `price_rwf` (`> 0`), non-null `obs_month`, and existing `market_id`, `commodity_id`, and `price_type_id` before insert/update.
 - **`sp_record_price` (Procedure – `IN`, `OUT`, `IN OUT`):** Inserts or updates a monthly `price_observation` row after validation, returning the new/updated `observation_id` (`OUT`) and updating a running processed counter (`IN OUT`).
 - **`sp_correct_observation` (Procedure – `IN`, `IN OUT`):** Corrects `price_rwf` when an analyst flags a false-alarm spike, adjusting the price and returning the previous price via an `IN OUT` parameter with full error and rollback handling.
-- **`sp_resolve_alert` (Procedure – `IN`, `OUT`):** Records the District Agriculture Officer's `action_taken` and `reviewed_by` details on a `price_alert` row, updates its `status` (`CLOSED` or `REVIEWED`), sets `closed_at` when closed, and returns a status summary (`OUT`).
+- **`sp_resolve_alert` (Procedure – `IN`, `OUT`):** Records the District Agriculture Officer's `action_taken` and `reviewed_by` details on a `price_alert` row, moves its `status` through the Phase I life cycle (`OPEN` → `CONFIRMED` or `FALSE_ALARM` → `CLOSED`, the values allowed by `ck_price_alert_status`), sets `notified_at` when confirmed and `closed_at` when closed, and returns a status summary (`OUT`).
 - **`sp_generate_alerts_bulk` (Procedure + Explicit Cursor + `BULK COLLECT` + `FORALL`):** Scans target-month observations in bulk (`LIMIT` batches) against each commodity's threshold and inserts new `price_alert` rows in a single `FORALL` statement per batch.
 - **`pkg_price_watch` (Package Spec & Body):** Groups the core pricing, validation, conversion, and alert subprograms under one namespace while keeping internal helper logic (such as a private percentage-delta calculation helper) in the package body so external callers only use approved entry points.
 
@@ -62,10 +62,21 @@ Each window-function query in `plsql/analytics/` answers a specific food-securit
 - **Cumulative alert / exposure totals (`SUM() OVER`):** Tracks running totals of price alerts or spike counts over time and across districts, showing where acute price pressure is compounding.
 - **Rolling moving average comparison (`AVG() OVER`):** Compares current prices against a multi-month average (`ROWS BETWEEN ... PRECEDING AND CURRENT ROW`) so analysts can distinguish a true structural spike from routine monthly fluctuations.
 
+### What the results show (run on the real data, 8 Dec 2026)
+
+[`run_analytics.sql`](run_analytics.sql) runs all four queries in `c_28468_bruce_pricewatch_db`. The first 12 rows of each are in [`screenshots/p5_07_analytics_output.txt`](../screenshots/p5_07_analytics_output.txt). The alerts were created by [`run_alert_job_2026.sql`](run_alert_job_2026.sql): **198 alerts** for Jan–Aug 2026 (see [`p5_06_alert_job_output.txt`](../screenshots/p5_06_alert_job_output.txt)).
+
+| Query | What the result tells us | Decision it supports |
+|---|---|---|
+| Q1 `LAG` | In July 2026, Cassava in Kabeza (Kirehe) doubled from 500 to 1,000 RWF/kg, Potatoes in Kivuruga (Karongi) doubled from 200 to 400, and Fish (dry) in Gasarenda rose 97 %. All are far above their 25 % threshold | Send the district officers of Kirehe, Karongi and Nyamagabe to verify these markets first |
+| Q2 `RANK` / `DENSE_RANK` | In August 2026, Kirehe and Gatsibo refugee-camp markets (Mahama, Nyabiheke) rank 1st in Eastern Province for beans, rice and maize | Target food assistance at camp markets, where the poorest buyers pay the highest prices |
+| Q3 `SUM() OVER` | Kirehe has the most alerts by July 2026 (61 running total), then Karongi (55) and Nyamagabe (34); Nyamagabe's June spikes averaged +193 % | Kirehe's pressure keeps building month after month, so it needs a structural response, not one-off checks |
+| Q4 `AVG() OVER` | In August 2026, cooking oil in Kigeme (Camp) is 176 RWF above its 3-month average, and Beans (dry) in Kabeza is 113 RWF above it, so these are sustained rises, not one-month bounces | Treat sustained rises (above the 3-month average) as real trends; ignore one-month bounces |
+
 ---
 
 ## 7. Proving Zero Compilation Errors
-After running the scripts in `c_28468_bruce_pricewatch_db` as `bruce_admin`, compilation is verified in SQL*Plus / SQLcl by querying:
+[`run_phase5.sql`](run_phase5.sql) compiles all ten objects in order in `c_28468_bruce_pricewatch_db` as `bruce_admin`, runs `SHOW ERRORS` after each one, and saves the result in [`screenshots/p5_01_compile_output.txt`](../screenshots/p5_01_compile_output.txt): 10 objects VALID, `USER_ERRORS` "no rows selected". It runs these two checks:
 - `SELECT object_name, object_type, status FROM user_objects WHERE object_type IN ('PROCEDURE', 'FUNCTION', 'PACKAGE', 'PACKAGE BODY') ORDER BY object_type, object_name;` (confirming `status = 'VALID'` for every object).
 - `SELECT name, type, line, position, text FROM user_errors ORDER BY name, type, sequence;` (confirming zero rows / no compilation errors).
 

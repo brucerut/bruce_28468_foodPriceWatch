@@ -14,33 +14,40 @@ CREATE OR REPLACE PROCEDURE sp_generate_alerts_bulk (
   io_alerts_created IN OUT NOCOPY PLS_INTEGER,
   o_status_msg      OUT    VARCHAR2
 ) IS
+  -- LAG only needs rows up to the target month, and the threshold lookup only
+  -- needs the target month's rows (a few thousand), not all 157,793 rows.
   CURSOR c_spikes IS
     WITH ordered_obs AS (
       SELECT po.observation_id,
-             po.market_id,
              po.commodity_id,
              po.obs_month,
              po.price_rwf,
              LAG(po.price_rwf) OVER (
                PARTITION BY po.market_id, po.commodity_id, po.price_type_id
                ORDER BY po.obs_month
-             ) AS prev_price,
-             fn_get_threshold_pct(po.commodity_id) AS threshold_pct
+             ) AS prev_price
       FROM   price_observation po
+      WHERE  po.obs_month <= TRUNC(p_target_month, 'MM')
+    ),
+    target_obs AS (
+      SELECT o.observation_id,
+             o.price_rwf,
+             o.prev_price,
+             fn_get_threshold_pct(o.commodity_id) AS threshold_pct
+      FROM   ordered_obs o
+      WHERE  o.obs_month = TRUNC(p_target_month, 'MM')
+        AND  o.prev_price > 0
     )
     SELECT observation_id,
            prev_price,
            ROUND(((price_rwf - prev_price) / prev_price) * 100, 2) AS pct_change,
            threshold_pct
-    FROM   ordered_obs
-    WHERE  obs_month = TRUNC(p_target_month, 'MM')
-      AND  prev_price IS NOT NULL
-      AND  prev_price > 0
-      AND  ((price_rwf - prev_price) / prev_price) * 100 > threshold_pct
+    FROM   target_obs t
+    WHERE  ((price_rwf - prev_price) / prev_price) * 100 > threshold_pct
       AND  NOT EXISTS (
              SELECT 1
              FROM   price_alert pa
-             WHERE  pa.observation_id = ordered_obs.observation_id
+             WHERE  pa.observation_id = t.observation_id
            );
 
   TYPE t_obs_id_tab IS TABLE OF price_alert.observation_id%TYPE;
@@ -55,12 +62,14 @@ CREATE OR REPLACE PROCEDURE sp_generate_alerts_bulk (
   v_limit     PLS_INTEGER := GREATEST(NVL(p_batch_limit, 500), 1);
   e_bad_month EXCEPTION;
 BEGIN
+  -- Savepoint first: every handler below rolls back to it (no ORA-01086).
+  SAVEPOINT sp_before_bulk_alerts;
+
   IF p_target_month IS NULL THEN
     RAISE e_bad_month;
   END IF;
 
   io_alerts_created := NVL(io_alerts_created, 0);
-  SAVEPOINT sp_before_bulk_alerts;
 
   OPEN c_spikes;
   LOOP
@@ -103,6 +112,9 @@ EXCEPTION
   WHEN OTHERS THEN
     ROLLBACK TO sp_before_bulk_alerts;
     IF c_spikes%ISOPEN THEN CLOSE c_spikes; END IF;
+    IF SQLCODE BETWEEN -20999 AND -20000 THEN
+      RAISE;   -- keep business-rule messages (e.g. the Phase VI weekday rule)
+    END IF;
     RAISE_APPLICATION_ERROR(-20099, 'Failed to generate bulk alerts: ' || SUBSTR(SQLERRM, 1, 200));
 END sp_generate_alerts_bulk;
 /

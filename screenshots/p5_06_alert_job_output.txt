@@ -1,0 +1,24 @@
+
+PDB                          USERNAME     RUN_AT                                                                                                                                                        
+---------------------------- ------------ -------------------                                                                                                                                           
+C_28468_BRUCE_PRICEWATCH_DB  BRUCE_ADMIN  2026-12-08 17:30:39                                                                                                                                           
+Spike scan complete for 2026-01; total alerts created in run: 25                                                                                                                                        
+Spike scan complete for 2026-02; total alerts created in run: 33                                                                                                                                        
+Spike scan complete for 2026-03; total alerts created in run: 6                                                                                                                                         
+Spike scan complete for 2026-04; total alerts created in run: 55                                                                                                                                        
+Spike scan complete for 2026-05; total alerts created in run: 33                                                                                                                                        
+Spike scan complete for 2026-06; total alerts created in run: 16                                                                                                                                        
+Spike scan complete for 2026-07; total alerts created in run: 29                                                                                                                                        
+Spike scan complete for 2026-08; total alerts created in run: 1                                                                                                                                         
+COMMITTED: 198 alerts for 2026                                                                                                                                                                          
+
+MONTH       ALERTS AVG_INCREASE_PCT MAX_INCREASE_PCT                                                                                                                                                    
+------- ---------- ---------------- ----------------                                                                                                                                                    
+2026-01         25             58.3           166.67                                                                                                                                                    
+2026-02         33             44.3              150                                                                                                                                                    
+2026-03          6             35.7            48.39                                                                                                                                                    
+2026-04         55             48.5           131.75                                                                                                                                                    
+2026-05         33             38.6            77.78                                                                                                                                                    
+2026-06         16             81.8           516.75                                                                                                                                                    
+2026-07         29             46.9              100                                                                                                                                                    
+2026-08          1             23.1            23.08                                                                                                                                                    

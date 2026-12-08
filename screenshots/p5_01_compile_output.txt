@@ -1,0 +1,71 @@
+
+PDB                          USERNAME     RUN_AT                                                                                                                                                        
+---------------------------- ------------ -------------------                                                                                                                                           
+C_28468_BRUCE_PRICEWATCH_DB  BRUCE_ADMIN  2026-12-08 17:26:24                                                                                                                                           
+
+1 row selected.
+
+===== Functions
+
+Function created.
+
+No errors.
+
+Function created.
+
+No errors.
+
+Function created.
+
+No errors.
+
+Function created.
+
+No errors.
+===== Procedures
+
+Procedure created.
+
+No errors.
+
+Procedure created.
+
+No errors.
+
+Procedure created.
+
+No errors.
+
+Procedure created.
+
+No errors.
+===== Package
+
+Package created.
+
+No errors.
+
+Package body created.
+
+No errors.
+===== Proof: every Phase V object is VALID
+
+OBJECT_NAME                OBJECT_TYPE   STATUS  COMPILED_AT                                                                                                                                            
+-------------------------- ------------- ------- -------------------                                                                                                                                    
+FN_GET_THRESHOLD_PCT       FUNCTION      VALID   2026-12-08 17:26:25                                                                                                                                    
+FN_PCT_CHANGE              FUNCTION      VALID   2026-12-08 17:26:25                                                                                                                                    
+FN_PRICE_USD               FUNCTION      VALID   2026-12-08 17:26:25                                                                                                                                    
+FN_VALIDATE_OBSERVATION    FUNCTION      VALID   2026-12-08 17:26:25                                                                                                                                    
+PKG_PRICE_WATCH            PACKAGE       VALID   2026-12-08 17:26:25                                                                                                                                    
+PKG_PRICE_WATCH            PACKAGE BODY  VALID   2026-12-08 17:26:26                                                                                                                                    
+SP_CORRECT_OBSERVATION     PROCEDURE     VALID   2026-12-08 17:26:25                                                                                                                                    
+SP_GENERATE_ALERTS_BULK    PROCEDURE     VALID   2026-12-08 17:26:25                                                                                                                                    
+SP_RECORD_PRICE            PROCEDURE     VALID   2026-12-08 17:26:25                                                                                                                                    
+SP_RESOLVE_ALERT           PROCEDURE     VALID   2026-12-08 17:26:25                                                                                                                                    
+
+10 rows selected.
+
+===== Proof: USER_ERRORS is empty (must say "no rows selected")
+
+no rows selected
+

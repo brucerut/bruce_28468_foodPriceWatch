@@ -10,6 +10,7 @@
 -- Output     : screenshots/05_verify_output.txt
 -- =============================================================================
 
+SET VERIFY OFF
 CONNECT bruce_admin/&&admin_pw@//localhost:1521/c_28468_bruce_pricewatch_db
 SET ECHO ON
 SET LINESIZE 230 PAGESIZE 100 FEEDBACK ON

@@ -1,0 +1,269 @@
+
+TKPROF: Release 21.0.0.0.0 - Development on Tue Dec 8 17:38:19 2026
+
+Copyright (c) 1982, 2021, Oracle and/or its affiliates.  All rights reserved.
+
+Trace file: C:\APP\ENVY\PRODUCT\21C\diag\rdbms\xe\xe\trace\xe_ora_17192_tx1_row_by_row.trc
+Sort options: exeela  fchela  prsela  
+********************************************************************************
+count    = number of times OCI procedure was executed
+cpu      = cpu time in seconds executing 
+elapsed  = elapsed time in seconds executing
+disk     = number of physical reads of buffers from disk
+query    = number of buffers gotten for consistent read
+current  = number of buffers gotten in current mode (usually for update)
+rows     = number of rows processed by the fetch or execute call
+********************************************************************************
+
+SQL ID: b56y835tnzqxx Plan Hash: 640159503
+
+UPDATE PRICE_OBSERVATION SET PRICE_RWF = PRICE_RWF 
+WHERE
+ OBSERVATION_ID = :B1 
+
+
+call     count       cpu    elapsed       disk      query    current        rows
+------- ------  -------- ---------- ---------- ---------- ----------  ----------
+Parse        1      0.00       0.00          0          0          0           0
+Execute    100      0.11       0.11          0        300        106         100
+Fetch        0      0.00       0.00          0          0          0           0
+------- ------  -------- ---------- ---------- ---------- ----------  ----------
+total      101      0.11       0.11          0        300        106         100
+
+Misses in library cache during parse: 0
+Optimizer mode: ALL_ROWS
+Parsing user id: 108     (recursive depth: 1)
+Number of plan statistics captured: 1
+
+Rows (1st) Rows (avg) Rows (max)  Row Source Operation
+---------- ---------- ----------  ---------------------------------------------------
+         0          0          0  UPDATE  PRICE_OBSERVATION (cr=3 pr=0 pw=0 time=82 us starts=1)
+         1          1          1   TABLE ACCESS BY INDEX ROWID PRICE_OBSERVATION (cr=3 pr=0 pw=0 time=17 us starts=1 cost=2 size=29 card=1)
+         1          1          1    INDEX UNIQUE SCAN PK_PRICE_OBSERVATION (cr=2 pr=0 pw=0 time=9 us starts=1 cost=1 size=0 card=1)(object id 76572)
+
+********************************************************************************
+
+SQL ID: f4y3a8trdr5as Plan Hash: 3223421660
+
+INSERT INTO OPERATION_AUDIT_LOG (USERNAME, ACTION_DATE, RULE_DATE, TABLE_NAME,
+   OPERATION, RESULT, MESSAGE) 
+VALUES
+ (USER, SYSTIMESTAMP, TRUNC(:B5 ), :B4 , :B3 , :B2 , :B1 )
+
+
+call     count       cpu    elapsed       disk      query    current        rows
+------- ------  -------- ---------- ---------- ---------- ----------  ----------
+Parse        1      0.00       0.00          0          0          0           0
+Execute    100      0.01       0.02          0          2        724         100
+Fetch        0      0.00       0.00          0          0          0           0
+------- ------  -------- ---------- ---------- ---------- ----------  ----------
+total      101      0.01       0.02          0          2        724         100
+
+Misses in library cache during parse: 0
+Optimizer mode: ALL_ROWS
+Parsing user id: 108     (recursive depth: 2)
+Number of plan statistics captured: 1
+
+Rows (1st) Rows (avg) Rows (max)  Row Source Operation
+---------- ---------- ----------  ---------------------------------------------------
+         0          0          0  LOAD TABLE CONVENTIONAL  OPERATION_AUDIT_LOG (cr=1 pr=0 pw=0 time=163 us starts=1)
+         1          1          1   SEQUENCE  ISEQ$$_77490 (cr=0 pr=0 pw=0 time=18 us starts=1)
+
+********************************************************************************
+
+SQL ID: 5gwcgpd8kqcma Plan Hash: 1850007465
+
+INSERT INTO AUDIT_LOG (TABLE_NAME, RECORD_ID, ACTION, OLD_VALUES, NEW_VALUES) 
+VALUES
+ ('PRICE_OBSERVATION', :B1 , :B2 , :B3 , :B4 )
+
+
+call     count       cpu    elapsed       disk      query    current        rows
+------- ------  -------- ---------- ---------- ---------- ----------  ----------
+Parse        1      0.00       0.00          0          0          0           0
+Execute    100      0.02       0.02          0          3        324         100
+Fetch        0      0.00       0.00          0          0          0           0
+------- ------  -------- ---------- ---------- ---------- ----------  ----------
+total      101      0.02       0.02          0          3        324         100
+
+Misses in library cache during parse: 0
+Optimizer mode: ALL_ROWS
+Parsing user id: 108     (recursive depth: 2)
+Number of plan statistics captured: 1
+
+Rows (1st) Rows (avg) Rows (max)  Row Source Operation
+---------- ---------- ----------  ---------------------------------------------------
+         0          0          0  LOAD TABLE CONVENTIONAL  AUDIT_LOG (cr=1 pr=0 pw=0 time=77 us starts=1)
+         1          1          1   SEQUENCE  ISEQ$$_76561 (cr=0 pr=0 pw=0 time=11 us starts=1)
+
+********************************************************************************
+
+SQL ID: 8ggw94h7mvxd7 Plan Hash: 0
+
+COMMIT
+
+
+call     count       cpu    elapsed       disk      query    current        rows
+------- ------  -------- ---------- ---------- ---------- ----------  ----------
+Parse        1      0.00       0.00          0          0          0           0
+Execute    100      0.01       0.02          0          0        100           0
+Fetch        0      0.00       0.00          0          0          0           0
+------- ------  -------- ---------- ---------- ---------- ----------  ----------
+total      101      0.01       0.02          0          0        100           0
+
+Misses in library cache during parse: 0
+Parsing user id: 108     (recursive depth: 2)
+********************************************************************************
+
+BEGIN
+  FOR r IN (SELECT observation_id FROM price_observation
+            WHERE  observation_id BETWEEN 157694 AND 157793) LOOP
+    UPDATE price_observation SET price_rwf = price_rwf WHERE observation_id = r.observation_id;
+  END LOOP;
+END;
+
+call     count       cpu    elapsed       disk      query    current        rows
+------- ------  -------- ---------- ---------- ---------- ----------  ----------
+Parse        1      0.00       0.00          0          0          0           0
+Execute      1      0.01       0.01          0          0          0           1
+Fetch        0      0.00       0.00          0          0          0           0
+------- ------  -------- ---------- ---------- ---------- ----------  ----------
+total        2      0.01       0.01          0          0          0           1
+
+Misses in library cache during parse: 0
+Optimizer mode: ALL_ROWS
+Parsing user id: 108  
+********************************************************************************
+
+SQL ID: a9v1q0hjmmtw4 Plan Hash: 3105715637
+
+SELECT HOLIDAY_NAME 
+FROM
+ HOLIDAYS WHERE HOLIDAY_DATE = :B1 
+
+
+call     count       cpu    elapsed       disk      query    current        rows
+------- ------  -------- ---------- ---------- ---------- ----------  ----------
+Parse        1      0.00       0.00          0          0          0           0
+Execute    100      0.00       0.00          0          0          0           0
+Fetch      100      0.00       0.00          0        100          0           0
+------- ------  -------- ---------- ---------- ---------- ----------  ----------
+total      201      0.00       0.00          0        100          0           0
+
+Misses in library cache during parse: 0
+Optimizer mode: ALL_ROWS
+Parsing user id: 108     (recursive depth: 2)
+Number of plan statistics captured: 1
+
+Rows (1st) Rows (avg) Rows (max)  Row Source Operation
+---------- ---------- ----------  ---------------------------------------------------
+         0          0          0  TABLE ACCESS BY INDEX ROWID HOLIDAYS (cr=1 pr=0 pw=0 time=10 us starts=1 cost=1 size=51 card=1)
+         0          0          0   INDEX UNIQUE SCAN PK_HOLIDAYS (cr=1 pr=0 pw=0 time=8 us starts=1 cost=1 size=0 card=1)(object id 77489)
+
+********************************************************************************
+
+SQL ID: 9babjv8yq8ru3 Plan Hash: 0
+
+BEGIN DBMS_OUTPUT.GET_LINES(:LINES, :NUMLINES); END;
+
+
+call     count       cpu    elapsed       disk      query    current        rows
+------- ------  -------- ---------- ---------- ---------- ----------  ----------
+Parse        2      0.00       0.00          0          0          0           0
+Execute      2      0.00       0.00          0          0          0           2
+Fetch        0      0.00       0.00          0          0          0           0
+------- ------  -------- ---------- ---------- ---------- ----------  ----------
+total        4      0.00       0.00          0          0          0           2
+
+Misses in library cache during parse: 0
+Optimizer mode: ALL_ROWS
+Parsing user id: 108  
+********************************************************************************
+
+SQL ID: f6dt2qmajg16r Plan Hash: 3458909565
+
+SELECT OBSERVATION_ID 
+FROM
+ PRICE_OBSERVATION WHERE OBSERVATION_ID BETWEEN 157694 AND 157793
+
+
+call     count       cpu    elapsed       disk      query    current        rows
+------- ------  -------- ---------- ---------- ---------- ----------  ----------
+Parse        1      0.00       0.00          0          0          0           0
+Execute      1      0.00       0.00          0          0          0           0
+Fetch        2      0.00       0.00          0          2          0         100
+------- ------  -------- ---------- ---------- ---------- ----------  ----------
+total        4      0.00       0.00          0          2          0         100
+
+Misses in library cache during parse: 0
+Optimizer mode: ALL_ROWS
+Parsing user id: 108     (recursive depth: 1)
+Number of plan statistics captured: 1
+
+Rows (1st) Rows (avg) Rows (max)  Row Source Operation
+---------- ---------- ----------  ---------------------------------------------------
+       100        100        100  INDEX RANGE SCAN PK_PRICE_OBSERVATION (cr=2 pr=0 pw=0 time=154 us starts=1 cost=2 size=500 card=100)(object id 76572)
+
+********************************************************************************
+
+SQL ID: 0pgs023t72bmb Plan Hash: 0
+
+ALTER SESSION SET SQL_TRACE = FALSE
+
+
+call     count       cpu    elapsed       disk      query    current        rows
+------- ------  -------- ---------- ---------- ---------- ----------  ----------
+Parse        1      0.00       0.00          0          0          0           0
+Execute      1      0.00       0.00          0          0          0           0
+Fetch        0      0.00       0.00          0          0          0           0
+------- ------  -------- ---------- ---------- ---------- ----------  ----------
+total        2      0.00       0.00          0          0          0           0
+
+Misses in library cache during parse: 0
+Parsing user id: 108  
+
+
+
+********************************************************************************
+
+OVERALL TOTALS FOR ALL NON-RECURSIVE STATEMENTS
+
+call     count       cpu    elapsed       disk      query    current        rows
+------- ------  -------- ---------- ---------- ---------- ----------  ----------
+Parse        4      0.00       0.00          0          0          0           0
+Execute      4      0.01       0.01          0          0          0           3
+Fetch        0      0.00       0.00          0          0          0           0
+------- ------  -------- ---------- ---------- ---------- ----------  ----------
+total        8      0.01       0.01          0          0          0           3
+
+Misses in library cache during parse: 0
+
+
+OVERALL TOTALS FOR ALL RECURSIVE STATEMENTS
+
+call     count       cpu    elapsed       disk      query    current        rows
+------- ------  -------- ---------- ---------- ---------- ----------  ----------
+Parse        7      0.00       0.00          0          0          0           0
+Execute    511      0.19       0.19          0        315       1275         310
+Fetch      102      0.00       0.00          0        102          0         100
+------- ------  -------- ---------- ---------- ---------- ----------  ----------
+total      620      0.19       0.19          0        417       1275         410
+
+Misses in library cache during parse: 0
+
+    9  user  SQL statements in session.
+    1  internal SQL statements in session.
+   10  SQL statements in session.
+********************************************************************************
+Trace file: C:\APP\ENVY\PRODUCT\21C\diag\rdbms\xe\xe\trace\xe_ora_17192_tx1_row_by_row.trc
+Trace file compatibility: 12.2.0.0
+Sort options: exeela  fchela  prsela  
+       1  session in tracefile.
+       9  user  SQL statements in trace file.
+       1  internal SQL statements in trace file.
+      10  SQL statements in trace file.
+      10  unique SQL statements in trace file.
+    1335  lines in trace file.
+       0  elapsed seconds in trace file.
+
+

@@ -1,0 +1,88 @@
+
+PDB                          USERNAME     RUN_AT                                                                                                                                                        
+---------------------------- ------------ -------------------                                                                                                                                           
+C_28468_BRUCE_PRICEWATCH_DB  BRUCE_ADMIN  2026-12-08 17:38:18                                                                                                                                           
+
+1 row selected.
+
+Elapsed: 00:00:00.00
+
+PL/SQL procedure successfully completed.
+
+Elapsed: 00:00:00.00
+
+Session altered.
+
+Elapsed: 00:00:00.00
+
+TRACEFILE                                                                                                                                                                                               
+------------------------------------------------------------------------------------------                                                                                                              
+C:\APP\ENVY\PRODUCT\21C\diag\rdbms\xe\xe\trace\xe_ora_17192_tx1_row_by_row.trc                                                                                                                          
+
+1 row selected.
+
+Elapsed: 00:00:00.00
+
+Session altered.
+
+Elapsed: 00:00:00.00
+
+PL/SQL procedure successfully completed.
+
+Elapsed: 00:00:00.21
+
+Session altered.
+
+Elapsed: 00:00:00.00
+
+Rollback complete.
+
+Elapsed: 00:00:00.01
+
+PL/SQL procedure successfully completed.
+
+Elapsed: 00:00:00.00
+
+Session altered.
+
+Elapsed: 00:00:00.00
+
+TRACEFILE                                                                                                                                                                                               
+------------------------------------------------------------------------------------------                                                                                                              
+C:\APP\ENVY\PRODUCT\21C\diag\rdbms\xe\xe\trace\xe_ora_13616_tx2_set_based.trc                                                                                                                           
+
+1 row selected.
+
+Elapsed: 00:00:00.00
+
+Session altered.
+
+Elapsed: 00:00:00.02
+
+100 rows updated.
+
+Elapsed: 00:00:00.04
+
+Session altered.
+
+Elapsed: 00:00:00.00
+
+Rollback complete.
+
+Elapsed: 00:00:00.01
+
+PL/SQL procedure successfully completed.
+
+Elapsed: 00:00:00.00
+
+
+
+RESULT     OPERATION  ATTEMPTS_LOGGED                                                                                                                                                                   
+---------- ---------- ---------------                                                                                                                                                                   
+ALLOWED    INSERT                   1                                                                                                                                                                   
+ALLOWED    UPDATE                 203                                                                                                                                                                   
+ALLOWED    DELETE                   2                                                                                                                                                                   
+
+3 rows selected.
+
+Elapsed: 00:00:00.00

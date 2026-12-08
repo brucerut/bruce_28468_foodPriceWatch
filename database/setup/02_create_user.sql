@@ -15,6 +15,7 @@
 -- never use a weak password on a real system.
 -- =============================================================================
 
+SET VERIFY OFF
 CONNECT / AS SYSDBA
 SET ECHO ON
 SET LINESIZE 200 PAGESIZE 100

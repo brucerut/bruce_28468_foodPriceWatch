@@ -15,6 +15,7 @@
 --   pricewatch_temp :  50M, AUTOEXTEND ON NEXT 10M MAXSIZE 500M (temporary)
 -- =============================================================================
 
+SET VERIFY OFF
 CONNECT bruce_admin/&&admin_pw@//localhost:1521/c_28468_bruce_pricewatch_db
 SET ECHO ON
 SET LINESIZE 200 PAGESIZE 100

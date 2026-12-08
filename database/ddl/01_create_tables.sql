@@ -15,6 +15,7 @@
 -- follows the same pattern) so that no SYS_C... names are created.
 -- =============================================================================
 
+SET VERIFY OFF
 CONNECT bruce_admin/&&admin_pw@//localhost:1521/c_28468_bruce_pricewatch_db
 SET ECHO ON
 SET LINESIZE 200 PAGESIZE 100

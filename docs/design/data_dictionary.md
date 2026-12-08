@@ -264,3 +264,29 @@ No child is ever orphaned during this. Updating a parent key directly while chil
 | latitude / longitude | MARKET.latitude / longitude | `TO_NUMBER`; must be inside Rwanda (CHECK) |
 
 The cleaning counts per step are in `screenshots/p4_06_clean_output.txt`, and the row counts from staging to table are in `screenshots/p4_10_validation_output.txt`.
+
+---
+
+## 7. Phase VI tables (weekday/holiday rule and auditing)
+
+Created by [`plsql/triggers/01_holidays_and_audit_tables.sql`](../../plsql/triggers/01_holidays_and_audit_tables.sql). Neither table is protected by the rule: the administrator must be able to load next month's holidays on a weekday, and logging must never be blocked.
+
+### HOLIDAYS – public holidays of the current and upcoming month
+| Column | Data type | Null? | Constraint | Why / description |
+|---|---|---|---|---|
+| holiday_date | DATE | No | PK `pk_holidays`; CHECK `ck_holidays_holiday_date` (no time part) | The day on which data changes are denied; whole days only, so a date compares exactly |
+| holiday_name | VARCHAR2(80) | No | NOT NULL | Shown in the denial message, e.g. "Day after New Year's Day" |
+
+### OPERATION_AUDIT_LOG – every INSERT/UPDATE/DELETE attempt, allowed or denied
+| Column | Data type | Null? | Constraint | Why / description |
+|---|---|---|---|---|
+| audit_id | NUMBER(12) | No | PK `pk_operation_audit_log` (identity) | Order of the attempts |
+| username | VARCHAR2(128) | No | DEFAULT USER | Who tried (the caller's own name, even through a procedure) |
+| action_date | TIMESTAMP | No | DEFAULT SYSTIMESTAMP | Real date and time of the attempt |
+| rule_date | DATE | No | NOT NULL | The date the rule was checked against; differs from action_date only in tests that simulate a weekend or holiday |
+| table_name | VARCHAR2(30) | No | NOT NULL | Table that was targeted |
+| operation | VARCHAR2(10) | No | CHECK IN ('INSERT','UPDATE','DELETE') | What was tried |
+| result | VARCHAR2(10) | No | CHECK IN ('ALLOWED','DENIED') | Outcome of the rule |
+| message | VARCHAR2(400) | Yes | – | The message the user saw, including the reason (weekday or holiday name) |
+
+`AUDIT_LOG` (section 2) now receives the old and new values of every kept change to PRICE_OBSERVATION from the compound trigger `trg_price_observation_compound`.

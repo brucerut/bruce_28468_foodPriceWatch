@@ -14,6 +14,7 @@
 --   vw_retail_price_entry         data-entry view for retail prices - WITH CHECK OPTION
 -- =============================================================================
 
+SET VERIFY OFF
 CONNECT bruce_admin/&&admin_pw@//localhost:1521/c_28468_bruce_pricewatch_db
 SET ECHO ON
 SET LINESIZE 220 PAGESIZE 100

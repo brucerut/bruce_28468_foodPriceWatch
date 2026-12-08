@@ -19,6 +19,7 @@
 -- it the DBA role and confirms the connection.
 -- =============================================================================
 
+SET VERIFY OFF
 CONNECT / AS SYSDBA
 SET ECHO ON
 SET LINESIZE 200 PAGESIZE 100
@@ -34,7 +35,7 @@ WHENEVER SQLERROR EXIT FAILURE
 
 -- The new PDB's data files go in their own folder next to the other PDBs.
 CREATE PLUGGABLE DATABASE c_28468_bruce_pricewatch_db
-  ADMIN USER bruce_admin IDENTIFIED BY "&&admin_pw"   -- password asked at run time
+  ADMIN USER bruce_admin IDENTIFIED BY "&&admin_pw"   -- asked at run time
   FILE_NAME_CONVERT = (
     'C:\APP\ENVY\PRODUCT\21C\ORADATA\XE\PDBSEED\',
     'C:\APP\ENVY\PRODUCT\21C\ORADATA\XE\C_28468_BRUCE_PRICEWATCH_DB\'

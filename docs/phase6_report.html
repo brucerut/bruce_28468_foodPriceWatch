@@ -1,0 +1,164 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Phase VI Report – Rwanda Food Price Watch</title>
+<style>
+@page { size: A4; margin: 15mm 16mm; }
+body { font-family: "Times New Roman", Times, serif; font-size: 11pt; line-height: 1.25; margin: 0; }
+h1 { font-size: 17pt; margin: 0 0 2pt; }
+.meta { font-size: 10pt; color: #333; margin-bottom: 8pt; }
+h2 { font-size: 13pt; margin: 12pt 0 4pt; border-bottom: 1px solid #999; padding-bottom: 2pt; }
+h3 { font-size: 11.5pt; margin: 8pt 0 2pt; }
+p { margin: 0 0 5pt; text-align: justify; }
+ul { margin: 0 0 5pt 16pt; padding: 0; }
+table { border-collapse: collapse; width: 100%; font-size: 9.5pt; margin: 4pt 0 6pt; }
+th, td { border: 1px solid #999; padding: 2pt 4pt; vertical-align: top; text-align: left; }
+th { background: #eee; }
+pre { font-family: Consolas, "Courier New", monospace; font-size: 7.6pt; background: #f6f6f6; border: 1px solid #ccc;
+      padding: 4pt 6pt; margin: 3pt 0 6pt; white-space: pre-wrap; word-break: break-all; }
+.fig { font-size: 9pt; font-style: italic; color: #333; margin: -3pt 0 6pt; }
+.pass { color: #1a7f37; font-weight: bold; }
+.note { background: #fff8d6; border: 1px solid #e0c200; padding: 4pt 6pt; font-size: 10pt; }
+.page { page-break-before: always; }
+code { font-family: Consolas, "Courier New", monospace; font-size: 9.5pt; }
+</style></head><body>
+
+<h1>Phase VI Report – Advanced Programming and Auditing</h1>
+<div class="meta">Rwanda Food Price Watch · Bruce RUTAGENGWA · 28468 · Group C · INSY 8311 · Instructor: Eric Maniraguha<br>
+PDB <b>C_28468_BRUCE_PRICEWATCH_DB</b> · schema BRUCE_ADMIN · Oracle Database 21c XE · built and tested on 8 December 2026 (a Tuesday)</div>
+
+<h2>1. What was built (all in my own PDB, on my own 157,793 prices)</h2>
+<table>
+<tr><th style="width:32%">Object</th><th>Role</th></tr>
+<tr><td><code>HOLIDAYS</code></td><td>Rwanda public holidays of the current and upcoming month (Christmas, Boxing Day, New Year's Day, the day after, Heroes' Day). Named PK and a check that dates have no time part.</td></tr>
+<tr><td><code>OPERATION_AUDIT_LOG</code></td><td>One row per DML attempt: user, date and time, the date the rule used, table, operation, result (<code>ALLOWED</code>/<code>DENIED</code>, enforced by a CHECK), message.</td></tr>
+<tr><td><code>fn_rule_reason</code>, <code>fn_is_operation_allowed</code></td><td>The function that checks whether a date is a weekday or a holiday; returns <code>WEEKDAY</code> / <code>HOLIDAY: name</code> / <code>ALLOWED</code>, and <code>ALLOWED</code>/<code>DENIED</code>.</td></tr>
+<tr><td><code>sp_log_attempt</code></td><td>Writes the attempt to the log in an <b>autonomous transaction</b>, then raises <code>ORA-20100</code> with a clear message if denied.</td></tr>
+<tr><td>12 simple triggers <code>trg_&lt;table&gt;_rule</code></td><td>BEFORE STATEMENT triggers on every other data table (PRICE_ALERT, OBSERVATION_FLAG, PRICE_THRESHOLD, EXCHANGE_RATE, MARKET, COMMODITY, DISTRICT, PROVINCE, CATEGORY, UNIT, PRICE_TYPE, PRICE_FLAG).</td></tr>
+<tr><td><code>trg_price_observation_compound</code></td><td>Compound trigger on the 157,793-row fact table: rule check once per statement, old/new values of every changed row saved to <code>AUDIT_LOG</code> with one FORALL.</td></tr>
+<tr><td><code>pkg_rule_clock</code></td><td>The rule's "today". A test date can be set for the current session only, by the owner only (Question 7).</td></tr>
+<tr><td><code>fn_search_market_prices</code></td><td>The only dynamic SQL that takes user text: bind variable plus a whitelist (Question 6).</td></tr>
+<tr><td>Roles <code>PW_CLERK_ROLE</code>, <code>PW_ANALYST_ROLE</code>; users <code>PW_CLERK</code>, <code>PW_ANALYST</code></td><td>Least privilege for the Phase I actors (Question 5).</td></tr>
+</table>
+<p>Scripts: <code>plsql/triggers/01–06</code>, run in order by <code>plsql/run_phase6.sql</code>. Its output (<code>screenshots/p6_01_build_output.txt</code>) shows all 22 objects <b>VALID</b>, the 13 triggers <b>ENABLED</b>, and <code>USER_ERRORS</code> "no rows selected". Every test below was run by <code>queries/02_phase6_tests.sql</code>; its full output is <code>screenshots/p6_02_tests_output.txt</code>.</p>
+
+<h2>2. Question 1 – Holidays: which ones belong to "the upcoming month"?</h2>
+<p>The upcoming month is the calendar month after the date being checked: from <code>ADD_MONTHS(TRUNC(d,'MM'),1)</code> up to, but not including, <code>ADD_MONTHS(TRUNC(d,'MM'),2)</code>. Because <code>ADD_MONTHS</code> works on whole months, the end of a month and the end of a year need no special code: for any day in December 2026 the upcoming month is January 2027. The view <code>vw_upcoming_month_holidays</code> uses exactly this window. The administrator loads those holidays into HOLIDAYS before the month starts; HOLIDAYS is deliberately not protected by the rule so that this can be done on a weekday. The rule then denies DML on any date that is in HOLIDAYS. A holiday only makes a difference on a weekend, because weekdays are already denied, which is why the tests use the two Saturday holidays.</p>
+<pre>CHECK_DATE DAY NOTE                                  REASON                               DECISION EXPECTED RESULT
+2026-12-08 Tue today: Tuesday                        WEEKDAY                              DENIED   DENIED   PASS
+2026-12-12 Sat Saturday, no holiday                  ALLOWED                              ALLOWED  ALLOWED  PASS
+2026-12-25 Fri Christmas, but also a Friday          WEEKDAY                              DENIED   DENIED   PASS
+2026-12-26 Sat Boxing Day on a Saturday              HOLIDAY: Boxing Day                  DENIED   DENIED   PASS
+2026-12-31 Thu last day of the year (Thursday)       WEEKDAY                              DENIED   DENIED   PASS
+2027-01-02 Sat upcoming month: holiday on a Saturday HOLIDAY: Day after New Year's Day    DENIED   DENIED   PASS
+2027-01-03 Sun upcoming month: normal Sunday         ALLOWED                              ALLOWED  ALLOWED  PASS
+Holidays of the upcoming month (January 2027, computed from today with ADD_MONTHS):
+2027-01-01 New Year's Day             Fri
+2027-01-02 Day after New Year's Day   Sat</pre>
+<div class="fig">Evidence 1 – rule function across weekdays, weekends, holidays and the year end (p6_02_tests_output.txt, section 1; 9 of 9 PASS, 7 shown).</div>
+
+<h2>3. Question 2 – Why a compound trigger, and not only simple triggers?</h2>
+<p>The twelve smaller tables use <b>simple statement-level</b> triggers. One check and one log row per statement is all they need, and a statement trigger also fires (and logs) when an attempt touches no rows. PRICE_OBSERVATION has 157,793 rows and must also keep the old and new values of every change, the price history planned in Phase 0. With simple triggers only, that would mean:</p>
+<ul>
+<li>a <b>row</b> trigger checking the rule and writing to the log for <i>every row</i> (157,793 checks and audit inserts for one full-table update);</li>
+<li>a <b>statement</b> trigger, which cannot see <code>:OLD</code> and <code>:NEW</code>, so no price history;</li>
+<li>a row trigger that reads PRICE_OBSERVATION itself, which fails with <b>ORA-04091</b> (mutating table).</li>
+</ul>
+<p>The compound trigger solves all three. BEFORE STATEMENT checks the rule once. AFTER EACH ROW only adds the row's old and new values to a collection in memory. AFTER STATEMENT writes the collection with one <code>FORALL</code> (in batches of 1,000), all within the trigger's shared state. The TKPROF figures in Question 4 measure the difference.</p>
+
+<h2>4. Question 3 – A denied change is cancelled: how is the attempt still saved?</h2>
+<p><code>sp_log_attempt</code> is declared with <code>PRAGMA AUTONOMOUS_TRANSACTION</code>. Its INSERT into OPERATION_AUDIT_LOG and its COMMIT happen in a separate transaction. Only after that does it raise <code>ORA-20100</code>, which cancels the user's statement. The user's change is rolled back, but the audit row has already been committed independently. In the evidence below, the clerk's insert did not happen (the table still has 157,793 rows), yet attempt 11 is in the log with the clerk's own name.</p>
+<pre>AUDIT_ID USERNAME    ACTION_AT           RULE_DATE  TABLE_NAME        OPERATION RESULT  MESSAGE
+       1 BRUCE_ADMIN 2026-12-08 17:36:48 2026-12-08 PRICE_OBSERVATION INSERT    DENIED  INSERT on PRICE_OBSERVATION denied for BRUCE_ADMIN on Tuesday 8 Dec 2026: price data cannot be changed on weekdays (Monday-Friday).
+       2 BRUCE_ADMIN 2026-12-08 17:36:48 2026-12-08 PRICE_OBSERVATION UPDATE    DENIED  UPDATE on PRICE_OBSERVATION denied ... on weekdays (Monday-Friday).
+       3 BRUCE_ADMIN 2026-12-08 17:36:48 2026-12-08 PRICE_OBSERVATION DELETE    DENIED  DELETE on PRICE_OBSERVATION denied ... on weekdays (Monday-Friday).
+       4 BRUCE_ADMIN 2026-12-08 17:36:48 2026-12-08 MARKET            UPDATE    DENIED  UPDATE on MARKET denied ... on weekdays (Monday-Friday).
+       5 BRUCE_ADMIN 2026-12-08 17:36:48 2026-12-12 PRICE_OBSERVATION INSERT    ALLOWED INSERT on PRICE_OBSERVATION allowed (weekend, not a holiday).
+       6 BRUCE_ADMIN 2026-12-08 17:36:48 2026-12-12 PRICE_OBSERVATION UPDATE    ALLOWED UPDATE on PRICE_OBSERVATION allowed (weekend, not a holiday).
+       7 BRUCE_ADMIN 2026-12-08 17:36:48 2026-12-12 PRICE_OBSERVATION DELETE    ALLOWED DELETE on PRICE_OBSERVATION allowed (weekend, not a holiday).
+       8 BRUCE_ADMIN 2026-12-08 17:36:48 2026-12-12 OBSERVATION_FLAG  DELETE    ALLOWED DELETE on OBSERVATION_FLAG allowed (weekend, not a holiday).
+       9 BRUCE_ADMIN 2026-12-08 17:36:48 2027-01-02 PRICE_OBSERVATION INSERT    DENIED  INSERT on PRICE_OBSERVATION denied ... on a public holiday (Day after New Year's Day).
+      10 BRUCE_ADMIN 2026-12-08 17:36:48 2026-12-08 PRICE_OBSERVATION UPDATE    DENIED  UPDATE on PRICE_OBSERVATION denied ... on weekdays (Monday-Friday).
+      11 PW_CLERK    2026-12-08 17:36:48 2026-12-08 PRICE_OBSERVATION INSERT    DENIED  INSERT on PRICE_OBSERVATION denied for PW_CLERK on Tuesday 8 Dec 2026: ...
+PRICE_ROWS_UNCHANGED: 157793</pre>
+<div class="fig">Evidence 2 – every attempt, allowed or denied, with user, date and time, table, operation and result (p6_02_tests_output.txt, section 8; messages shortened with "..." here only). Row 8 shows the ON DELETE CASCADE child delete was checked and logged too.</div>
+<p>The message the user sees for a denied action (plain SQL, section 5 of the tests):</p>
+<pre>ORA-20100: UPDATE on PRICE_OBSERVATION denied for BRUCE_ADMIN on Tuesday 8 Dec 2026: price data cannot be changed on weekdays (Monday-Friday).</pre>
+
+<h2 class="page">5. Question 4 – Performance: what TKPROF shows</h2>
+<p><code>queries/01_traced_transactions.sql</code> traces two transactions that make the <b>same change to the same 100 prices</b> (observations 157694–157793) on a simulated Saturday, so the triggers allow them. Both are rolled back. TX1 updates row by row in a PL/SQL loop; TX2 uses one UPDATE statement. Each runs in its own session, so its trace file contains the text of every statement. TKPROF output: <code>trace/tx1_row_by_row.prf</code>, <code>trace/tx2_set_based.prf</code>.</p>
+<table>
+<tr><th>Statement (from TKPROF)</th><th>TX1 row by row: parse / execute / fetch, elapsed</th><th>TX2 set based: parse / execute / fetch, elapsed</th></tr>
+<tr><td>UPDATE price_observation</td><td>1 / 100 / 0, 0.11 s</td><td>1 / <b>1</b> / 0, 0.01 s (100 rows)</td></tr>
+<tr><td>SELECT holiday_name (rule check)</td><td>1 / 100 / 100</td><td>1 / <b>1</b> / 1</td></tr>
+<tr><td>INSERT INTO operation_audit_log</td><td>1 / 100 / 0, 0.02 s</td><td>1 / <b>1</b> / 0</td></tr>
+<tr><td>INSERT INTO audit_log (FORALL in the compound trigger)</td><td>1 / 100 / 0, 0.02 s (1 row each)</td><td>1 / <b>1</b> / 0, 0.01 s (100 rows)</td></tr>
+<tr><td><b>Overall recursive totals</b></td><td>7 / 511 / 102, 0.19 s</td><td>5 / <b>9 / 1</b>, 0.01 s</td></tr>
+<tr><td>Rows written to OPERATION_AUDIT_LOG</td><td>100</td><td>1</td></tr>
+</table>
+<p><b>Parse:</b> both transactions parse each statement once. PL/SQL keeps its cursors open, so the 100 loop iterations reuse one parse. <b>Execute:</b> TX1 runs every statement 100 times (511 recursive executions); TX2 runs each once (9). <b>Fetch:</b> TX1 fetches the holiday row 100 times; TX2 fetches it once. <b>Elapsed:</b> 0.19 s versus 0.01 s of recursive work, about 19 times faster for the same result. The audit log is also 100 times smaller.</p>
+<p><b>What I would change:</b> (1) data entry and corrections that touch many prices must be one set-based statement, or a <code>FORALL</code>, never a loop of single-row DML; (2) keep the compound trigger's batching (the FORALL for history is what keeps TX2's history insert to one execution); (3) a future data-entry screen should send a whole market sheet in one call rather than one call per price.</p>
+
+<h2>6. Question 5 – Access control: who can do what</h2>
+<table>
+<tr><th>Who</th><th>Can</th><th>Cannot</th></tr>
+<tr><td>BRUCE_ADMIN (owner)</td><td>Everything, through the rule: on weekdays even the owner is denied and logged</td><td>Change data on a weekday or holiday</td></tr>
+<tr><td>PW_CLERK (Data Entry Officer)</td><td>EXECUTE <code>sp_record_price</code>; SELECT MARKET, COMMODITY, PRICE_TYPE, <code>vw_retail_price_entry</code></td><td>See or change any table directly; move the rule's clock; bypass the rule through the procedure</td></tr>
+<tr><td>PW_ANALYST (Food Security Analyst)</td><td>SELECT prices, alerts, report views; EXECUTE <code>sp_resolve_alert</code>, <code>sp_correct_observation</code>, <code>fn_search_market_prices</code></td><td>INSERT, UPDATE or DELETE any table directly</td></tr>
+</table>
+<p>This is enforced with roles and object grants (<code>plsql/triggers/06_access_control.sql</code>), and nobody is granted EXECUTE on <code>pkg_rule_clock</code>. The procedures run with the owner's rights, but <code>USER</code> in the log is the caller, and the triggers still fire, so the allowed path is still controlled and still audited.</p>
+<pre>USER is "PW_CLERK"
+INSERT INTO bruce_admin.price_observation ...            ORA-00942: table or view does not exist
+DELETE FROM bruce_admin.price_observation ...            ORA-00942: table or view does not exist
+EXEC bruce_admin.pkg_rule_clock.set_test_date(...)       PLS-00201: identifier 'BRUCE_ADMIN.PKG_RULE_CLOCK' must be declared
+PASS  clerk via sp_record_price on a weekday -> ORA-20100: INSERT on PRICE_OBSERVATION denied for PW_CLERK on Tuesday 8 Dec 2026: ...
+USER is "PW_ANALYST"
+PRICES_ANALYST_CAN_READ: 157793
+UPDATE bruce_admin.price_observation ...                 ORA-01031: insufficient privileges</pre>
+<div class="fig">Evidence 3 – users without the required privileges are blocked (p6_02_tests_output.txt, section 6).</div>
+
+<h2>7. Question 6 – SQL injection</h2>
+<p><b>Where it could happen:</b> only where user text is put into dynamic SQL. In this project that is the analyst's market search (for the dashboard or a future app), with two inputs: the market name and the sort column. All other procedures use static SQL, where PL/SQL variables are always binds.</p>
+<p><b>How it is prevented</b> (<code>fn_search_market_prices</code>): the market name is passed as a <b>bind variable</b> (<code>USING p_market_name</code>), so it is always data. A column name cannot be bound, so the sort column is checked against a <b>whitelist</b> (OBS_MONTH, PRICE_RWF, COMMODITY_NAME) and then <code>DBMS_ASSERT.SIMPLE_SQL_NAME</code>. Input length is also limited to 80 characters.</p>
+<p><b>How it was tested</b> (as PW_ANALYST, with the classic payload):</p>
+<pre>normal search  Mugera                          -> 2026 rows
+injection      Mugera' OR '1'='1               -> 0 rows
+injection      sort = PRICE_RWF; DROP TABLE x   -> ORA-20111: Sort by OBS_MONTH, PRICE_RWF or COMMODITY_NAME only.
+--- same input glued into the SQL text instead (owner, for comparison only):
+bind variable (safe)        -> 0 rows
+concatenated (vulnerable)   -> 157793 rows  &lt;- the injection returned every price</pre>
+<div class="fig">Evidence 4 – the injection attempt fails through the bind variable, and the same payload concatenated would have returned all 157,793 prices (p6_02_tests_output.txt, section 7).</div>
+
+<h2>8. Question 7 – Testing weekend and holiday behaviour on a weekday</h2>
+<p>The triggers never read <code>SYSDATE</code> directly. They ask <code>pkg_rule_clock.rule_date</code>, which returns <code>SYSDATE</code> unless a test date has been set. A test date lives in a package variable, so it only affects the session that set it, and only the owner can set it, because EXECUTE is not granted to anyone (tested: the clerk gets PLS-00201). The tests therefore run on a real Tuesday and still cover every case:</p>
+<pre>===== 2. Weekday (real date, Tuesday): INSERT, UPDATE and DELETE are DENIED
+PASS  INSERT denied -> ORA-20100: ... cannot be changed on weekdays (Monday-Friday).
+PASS  UPDATE denied -> ORA-20100: ...
+PASS  DELETE denied -> ORA-20100: ...
+PASS  UPDATE on MARKET (simple trigger) denied -> ORA-20100: ...
+===== 3. Weekend (rule clock = Saturday 12 Dec 2026): INSERT, UPDATE and DELETE are ALLOWED
+PASS  INSERT allowed: observation 157817 INSERTED
+PASS  UPDATE allowed: 1 row
+PASS  DELETE allowed: 1 row (its flags go by ON DELETE CASCADE)
+      compound trigger history rows for observation 157817: 3 (INSERT, UPDATE, DELETE)
+===== 4. Holiday (rule clock = Saturday 2 Jan 2027, Day after New Year): INSERT is DENIED
+PASS  holiday INSERT denied -> ORA-20100: ... on a public holiday (Day after New Year's Day).</pre>
+<p>The log stores both the real time (<code>action_date</code>) and the date the rule used (<code>rule_date</code>), so a simulated test can never be mistaken for real weekend activity. The fact that every data change is rolled back also proves that the compound trigger's history is kept only for changes that are kept.</p>
+
+<h2>9. Required tests – summary</h2>
+<table>
+<tr><th>Test from the brief</th><th>Where</th><th>Result</th></tr>
+<tr><td>INSERT, UPDATE and DELETE on a weekday are denied</td><td>tests §2, audit rows 1–4</td><td class="pass">PASS</td></tr>
+<tr><td>INSERT on a weekend is allowed</td><td>tests §3, audit rows 5–8</td><td class="pass">PASS</td></tr>
+<tr><td>INSERT on a holiday is denied</td><td>tests §4, audit row 9</td><td class="pass">PASS</td></tr>
+<tr><td>Every attempt appears in the audit log with the user's name</td><td>tests §8; <code>queries/03_audit_log_queries.sql</code></td><td class="pass">PASS</td></tr>
+<tr><td>The error message for a denied action is clear</td><td>tests §5</td><td class="pass">PASS</td></tr>
+<tr><td>TKPROF output for both traced transactions</td><td><code>trace/tx1_row_by_row.prf</code>, <code>trace/tx2_set_based.prf</code></td><td class="pass">PASS</td></tr>
+<tr><td>An SQL injection attempt fails</td><td>tests §7</td><td class="pass">PASS</td></tr>
+<tr><td>A user without the required privileges is blocked</td><td>tests §6</td><td class="pass">PASS</td></tr>
+</table>
+
+<h2>10. Question 8 – Feedback</h2>
+<div class="note">Bruce: this section must be your own feedback. The points below only record what actually happened in this phase; rewrite them in your own words before submitting.</div>
+<p><b>What worked well:</b> the autonomous-transaction logger. Once the log was written in its own transaction, denied attempts were never lost. The test clock made it possible to show weekend and holiday behaviour on a normal Tuesday without touching the server's date.</p>
+<p><b>What was difficult:</b> the first version of this phase was built and traced in the default XEPDB1 database on a 6-row test table instead of my project PDB, so it had to be rebuilt and retested here on the real 157,793 prices. TKPROF also hid the trigger's SQL in the second trace until that transaction ran in a fresh session.</p>
+<p><b>What I would improve with more time:</b> load each month's holidays automatically with a DBMS_SCHEDULER job; send denied-attempt counts to the security dashboard in Phase VII; and add a data-entry screen that submits a whole market sheet in one call, which TKPROF shows is far cheaper than one call per price.</p>
+</body></html>

@@ -1,0 +1,258 @@
+
+PDB                          USERNAME     RUN_AT                                                                                                                                                        
+---------------------------- ------------ -------------------                                                                                                                                           
+C_28468_BRUCE_PRICEWATCH_DB  BRUCE_ADMIN  2026-12-08 17:36:45                                                                                                                                           
+
+1 row selected.
+
+===== 01 tables
+
+PL/SQL procedure successfully completed.
+
+
+Table created.
+
+
+Table created.
+
+
+Comment created.
+
+
+Comment created.
+
+
+Index created.
+
+
+1 row created.
+
+
+1 row created.
+
+
+1 row created.
+
+
+1 row created.
+
+
+1 row created.
+
+
+Commit complete.
+
+
+HOLIDAY_D DAY          HOLIDAY_NAME                                                                                                                                                                     
+--------- ------------ ----------------------------                                                                                                                                                     
+25-DEC-26 Fri          Christmas Day                                                                                                                                                                    
+26-DEC-26 Sat          Boxing Day                                                                                                                                                                       
+01-JAN-27 Fri          New Year's Day                                                                                                                                                                   
+02-JAN-27 Sat          Day after New Year's Day                                                                                                                                                         
+01-FEB-27 Mon          National Heroes' Day                                                                                                                                                             
+
+5 rows selected.
+
+===== 02 rule function and logger
+
+Package created.
+
+
+Package body created.
+
+
+View created.
+
+
+Function created.
+
+
+Function created.
+
+
+Procedure created.
+
+No errors.
+===== 03 simple triggers
+
+Trigger created.
+
+
+Trigger created.
+
+
+Trigger created.
+
+
+Trigger created.
+
+
+Trigger created.
+
+
+Trigger created.
+
+
+Trigger created.
+
+
+Trigger created.
+
+
+Trigger created.
+
+
+Trigger created.
+
+
+Trigger created.
+
+
+Trigger created.
+
+No errors.
+===== 04 compound trigger
+
+Trigger created.
+
+No errors.
+===== 05 safe search
+
+Function created.
+
+No errors.
+===== 06 access control
+
+PL/SQL procedure successfully completed.
+
+
+Role created.
+
+
+Grant succeeded.
+
+
+Grant succeeded.
+
+
+Grant succeeded.
+
+
+Grant succeeded.
+
+
+Grant succeeded.
+
+
+Grant succeeded.
+
+
+Role created.
+
+
+Grant succeeded.
+
+
+Grant succeeded.
+
+
+Grant succeeded.
+
+
+Grant succeeded.
+
+
+Grant succeeded.
+
+
+Grant succeeded.
+
+
+Grant succeeded.
+
+
+Grant succeeded.
+
+
+User created.
+
+
+User created.
+
+
+Grant succeeded.
+
+
+Grant succeeded.
+
+
+GRANTEE          PRIVILEGE  TABLE_NAME                                                                                                                                                                  
+---------------- ---------- ------------------------------                                                                                                                                              
+PW_ANALYST_ROLE  EXECUTE    FN_SEARCH_MARKET_PRICES                                                                                                                                                     
+PW_ANALYST_ROLE  EXECUTE    SP_CORRECT_OBSERVATION                                                                                                                                                      
+PW_ANALYST_ROLE  EXECUTE    SP_RESOLVE_ALERT                                                                                                                                                            
+PW_ANALYST_ROLE  SELECT     PRICE_ALERT                                                                                                                                                                 
+PW_ANALYST_ROLE  SELECT     PRICE_OBSERVATION                                                                                                                                                           
+PW_ANALYST_ROLE  SELECT     VW_MONTHLY_COMMODITY_SUMMARY                                                                                                                                                
+PW_ANALYST_ROLE  SELECT     VW_PRICE_REPORT                                                                                                                                                             
+PW_CLERK_ROLE    EXECUTE    SP_RECORD_PRICE                                                                                                                                                             
+PW_CLERK_ROLE    SELECT     COMMODITY                                                                                                                                                                   
+PW_CLERK_ROLE    SELECT     MARKET                                                                                                                                                                      
+PW_CLERK_ROLE    SELECT     PRICE_TYPE                                                                                                                                                                  
+PW_CLERK_ROLE    SELECT     VW_RETAIL_PRICE_ENTRY                                                                                                                                                       
+
+12 rows selected.
+
+===== Proof: Phase VI objects are VALID
+
+OBJECT_NAME                        OBJECT_TYPE   STATUS                                                                                                                                                 
+---------------------------------- ------------- -------                                                                                                                                                
+FN_IS_OPERATION_ALLOWED            FUNCTION      VALID                                                                                                                                                  
+FN_RULE_REASON                     FUNCTION      VALID                                                                                                                                                  
+FN_SEARCH_MARKET_PRICES            FUNCTION      VALID                                                                                                                                                  
+PKG_RULE_CLOCK                     PACKAGE       VALID                                                                                                                                                  
+PKG_RULE_CLOCK                     PACKAGE BODY  VALID                                                                                                                                                  
+SP_LOG_ATTEMPT                     PROCEDURE     VALID                                                                                                                                                  
+HOLIDAYS                           TABLE         VALID                                                                                                                                                  
+OPERATION_AUDIT_LOG                TABLE         VALID                                                                                                                                                  
+TRG_CATEGORY_RULE                  TRIGGER       VALID                                                                                                                                                  
+TRG_COMMODITY_RULE                 TRIGGER       VALID                                                                                                                                                  
+TRG_DISTRICT_RULE                  TRIGGER       VALID                                                                                                                                                  
+TRG_EXCHANGE_RATE_RULE             TRIGGER       VALID                                                                                                                                                  
+TRG_MARKET_RULE                    TRIGGER       VALID                                                                                                                                                  
+TRG_OBSERVATION_FLAG_RULE          TRIGGER       VALID                                                                                                                                                  
+TRG_PRICE_ALERT_RULE               TRIGGER       VALID                                                                                                                                                  
+TRG_PRICE_FLAG_RULE                TRIGGER       VALID                                                                                                                                                  
+TRG_PRICE_OBSERVATION_COMPOUND     TRIGGER       VALID                                                                                                                                                  
+TRG_PRICE_THRESHOLD_RULE           TRIGGER       VALID                                                                                                                                                  
+TRG_PRICE_TYPE_RULE                TRIGGER       VALID                                                                                                                                                  
+TRG_PROVINCE_RULE                  TRIGGER       VALID                                                                                                                                                  
+TRG_UNIT_RULE                      TRIGGER       VALID                                                                                                                                                  
+VW_UPCOMING_MONTH_HOLIDAYS         VIEW          VALID                                                                                                                                                  
+
+22 rows selected.
+
+===== Proof: every trigger is ENABLED, and which table it protects
+
+TRIGGER_NAME                       TRIGGER_TYPE     TABLE_NAME         STATUS                                                                                                                           
+---------------------------------- ---------------- ------------------ --------                                                                                                                         
+TRG_CATEGORY_RULE                  BEFORE STATEMENT CATEGORY           ENABLED                                                                                                                          
+TRG_COMMODITY_RULE                 BEFORE STATEMENT COMMODITY          ENABLED                                                                                                                          
+TRG_DISTRICT_RULE                  BEFORE STATEMENT DISTRICT           ENABLED                                                                                                                          
+TRG_EXCHANGE_RATE_RULE             BEFORE STATEMENT EXCHANGE_RATE      ENABLED                                                                                                                          
+TRG_MARKET_RULE                    BEFORE STATEMENT MARKET             ENABLED                                                                                                                          
+TRG_OBSERVATION_FLAG_RULE          BEFORE STATEMENT OBSERVATION_FLAG   ENABLED                                                                                                                          
+TRG_PRICE_ALERT_RULE               BEFORE STATEMENT PRICE_ALERT        ENABLED                                                                                                                          
+TRG_PRICE_FLAG_RULE                BEFORE STATEMENT PRICE_FLAG         ENABLED                                                                                                                          
+TRG_PRICE_OBSERVATION_COMPOUND     COMPOUND         PRICE_OBSERVATION  ENABLED                                                                                                                          
+TRG_PRICE_THRESHOLD_RULE           BEFORE STATEMENT PRICE_THRESHOLD    ENABLED                                                                                                                          
+TRG_PRICE_TYPE_RULE                BEFORE STATEMENT PRICE_TYPE         ENABLED                                                                                                                          
+TRG_PROVINCE_RULE                  BEFORE STATEMENT PROVINCE           ENABLED                                                                                                                          
+TRG_UNIT_RULE                      BEFORE STATEMENT UNIT               ENABLED                                                                                                                          
+
+13 rows selected.
+
+===== Proof: USER_ERRORS is empty
+
+no rows selected
+

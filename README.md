@@ -176,52 +176,74 @@ sqlplus /nolog @queries/test_queries.sql
 ![Final ERD](docs/design/erd.png)
 ## Phase V – PL/SQL Development
 
-Implements the core business logic, spike detection, bulk processing, transaction control, window-function analytics, and test suites on top of the Phase IV schema.
+All objects are compiled and tested in **`c_28468_bruce_pricewatch_db`** on the real 157,793 prices.
 
-| Component | Summary |
+| Component | What it does |
 |---|---|
-| **Functions (4)** | `fn_get_threshold_pct`, `fn_price_usd`, `fn_pct_change`, `fn_validate_observation` |
-| **Procedures (4)** | `sp_record_price`, `sp_correct_observation`, `sp_resolve_alert`, `sp_generate_alerts_bulk` (explicit cursor + `BULK COLLECT` + `FORALL`) |
-| **Package (1)** | `pkg_price_watch` (`01_pkg_price_watch_spec.sql`, `02_pkg_price_watch_body.sql` with private helper `priv_compute_pct_delta`) |
-| **Analytics (4)** | Window-function queries in `plsql/analytics/` (`LAG`, ranking, cumulative `SUM() OVER`, and rolling `AVG() OVER`) |
-| **Testing & Rollback** | Test scripts and recorded results in `tests/` (`01_test_functions` through `04_test_rollback_proof`) |
-| **Compilation Proof** | `screenshots/01_plsql_compilation_valid.jpg` (all 10 PL/SQL objects `VALID` with zero errors) |
+| **Functions (4)** | `fn_get_threshold_pct` (lookup), `fn_price_usd` and `fn_pct_change` (calculation), `fn_validate_observation` (validation) |
+| **Procedures (4)** | `sp_record_price` (IN, OUT, IN OUT), `sp_correct_observation` (IN OUT), `sp_resolve_alert` (OPEN → CONFIRMED/FALSE_ALARM → CLOSED), `sp_generate_alerts_bulk` (explicit cursor + `BULK COLLECT … LIMIT` + `FORALL`) |
+| **Package** | `pkg_price_watch`: public interface plus the private helper `priv_compute_pct_delta` |
+| **Window functions (4)** | `LAG` spikes, `RANK`/`DENSE_RANK` market ranking, cumulative `SUM() OVER` alerts, rolling `AVG() OVER`, each with its business question and explained result |
+| **Exceptions and transactions** | Predefined and user-defined exceptions with plain-language `ORA-200xx` messages; `SAVEPOINT` in every procedure; the caller decides `COMMIT`/`ROLLBACK` |
 
-| Deliverable | Files |
+| Evidence | Result |
 |---|---|
+| Compilation ([`run_phase5.sql`](plsql/run_phase5.sql) → [`p5_01_compile_output.txt`](screenshots/p5_01_compile_output.txt)) | 10 objects VALID, `USER_ERRORS` empty |
+| Tests: normal, edge and invalid inputs ([`tests/`](tests/)) | functions **22/22**, procedures **27/27**, package and bulk **9/9**, rollback proof **3/3** PASS (expected vs. actual in each `*_results.md`) |
+| Alert job ([`run_alert_job_2026.sql`](plsql/run_alert_job_2026.sql)) | **198 alerts** for Jan–Aug 2026 kept |
+| Analytics ([`run_analytics.sql`](plsql/run_analytics.sql) → [`p5_07_analytics_output.txt`](screenshots/p5_07_analytics_output.txt)) | results explained in [plsql/README.md](plsql/README.md#what-the-results-show-run-on-the-real-data-8-dec-2026) |
 | Design answers (8 questions) | [plsql/README.md](plsql/README.md) |
-| Functions, procedures & package | `plsql/functions/`, `plsql/procedures/`, `plsql/packages/` |
-| Window-function analytics | `plsql/analytics/` |
-| Test scripts & result logs | `tests/` |
-| Compilation proof | [screenshots/01_plsql_compilation_valid.jpg](screenshots/01_plsql_compilation_valid.jpg) |
 
+## Phase VI – Advanced Programming and Auditing
 
-## Phase VI – Auditing, Business Rule Guards, SQL Tracing & Security
+**Rule:** nobody may INSERT, UPDATE or DELETE on weekdays (Monday–Friday) or on a public holiday (table `HOLIDAYS`, current and upcoming month). Every attempt, allowed or denied, is logged.
 
-- **PL/SQL Auditing & Rule Enforcement:** `plsql/triggers/01_audit_and_rule_guard.sql` (`OPERATION_AUDIT_LOG`, `FN_IS_OPERATION_ALLOWED`, `SP_LOG_AND_BLOCK` with `PRAGMA AUTONOMOUS_TRANSACTION`, `TRG_PRICE_OBS_DML_GUARD`, `TRG_PRICE_ALERT_DML_GUARD`, and `TRG_PRICE_OBS_COMPOUND`)
-- **Traced Workloads & Security Verification:** `queries/01_traced_transactions.sql` and `queries/02_security_and_injection_tests.sql`
-- **TKPROF Performance Traces:** `trace/tx1_analytic_obs.prf` and `trace/tx2_plsql_agg.prf`
-- **Verification Screenshots:** `screenshots/`
-- **Technical Report:** `docs/phase6_report.pdf`
+| Part | Objects ([`plsql/triggers/`](plsql/triggers/), built by [`run_phase6.sql`](plsql/run_phase6.sql)) |
+|---|---|
+| Tables | `HOLIDAYS`, `OPERATION_AUDIT_LOG` (user, date and time, table, operation, ALLOWED/DENIED, message) |
+| Rule function | `fn_rule_reason`, `fn_is_operation_allowed`, view `vw_upcoming_month_holidays`; `pkg_rule_clock` for testing weekends and holidays on a weekday (owner only) |
+| Logging | `sp_log_attempt`: autonomous transaction, so a denied attempt stays in the log after the change is cancelled |
+| Triggers | 12 simple statement-level triggers (one per data table) and 1 compound trigger on `PRICE_OBSERVATION` (rule once per statement, price history to `AUDIT_LOG` with `FORALL`) |
+| Security | Roles `PW_CLERK_ROLE` / `PW_ANALYST_ROLE` (least privilege); `fn_search_market_prices` uses a bind variable plus a whitelist against SQL injection |
 
+| Required test | Result (in [`p6_02_tests_output.txt`](screenshots/p6_02_tests_output.txt)) |
+|---|---|
+| INSERT, UPDATE, DELETE on a weekday denied | PASS: `ORA-20100 … cannot be changed on weekdays` |
+| INSERT on a weekend allowed / on a holiday denied | PASS / PASS (Saturday 12 Dec 2026, and Saturday 2 Jan 2027, Day after New Year) |
+| Every attempt logged with the user's name | PASS, including `PW_CLERK` |
+| User without privileges blocked | PASS: `ORA-00942` (clerk), `ORA-01031` (analyst), clerk cannot move the rule clock |
+| SQL injection fails | PASS: `' OR '1'='1` returns 0 rows (the same text concatenated would return 157,793) |
+| TKPROF, two transactions | [`trace/tx1_row_by_row.prf`](trace/tx1_row_by_row.prf) vs [`trace/tx2_set_based.prf`](trace/tx2_set_based.prf): 511 vs 9 recursive executions, 0.19 s vs 0.01 s |
 
+Report with answers to all 8 questions: [docs/phase6_report.pdf](docs/phase6_report.pdf) (source: [docs/phase6_report.html](docs/phase6_report.html)). Audit log queries: [queries/03_audit_log_queries.sql](queries/03_audit_log_queries.sql).
 
+## How to run everything, in order
+
+Run each script from the repository root with `sqlplus /nolog @<script>`. Each script asks for the `bruce_admin` password; the Phase VI scripts also ask for the test users' password. No password is stored in this repository.
+
+1. **Phase III – PDB:** `database/setup/01_create_pdb.sql` … `05_verify.sql`
+2. **Phase IV – tables and data:** `database/ddl/01_create_tables.sql`, `02_constraints.sql`, `database/dml/05_staging_load.sql`, `06_clean.sql`, `07_load_tables.sql`, `database/ddl/03_indexes.sql`, `04_views.sql`, `database/tests/08_constraint_tests.sql`, `09_cascade_tests.sql`, `10_validation.sql`, `queries/test_queries.sql`
+3. **Phase V – PL/SQL:** `plsql/run_phase5.sql`, `tests/01_test_functions.sql` … `04_test_rollback_proof.sql`, `plsql/run_alert_job_2026.sql`, `plsql/run_analytics.sql`
+4. **Phase VI – rule, triggers, security:** `plsql/run_phase6.sql`, `queries/02_phase6_tests.sql`, `queries/01_traced_transactions.sql`, `queries/03_audit_log_queries.sql`
+
+Once Phase VI is installed, the triggers block every data change on weekdays and holidays, including the Phase IV/V scripts that change data (as the rule requires). Run those before step 4, or on a weekend.
 
 ## Repository structure
 ```text
 data/raw/                 raw WFP CSV files, exactly as downloaded
 data/dataset_card.md      source, licence, size and data quality report
 docs/design/              Phase II normalization; Phase IV final ERD and data dictionary
-docs/phase6_report.pdf    Phase VI technical report (auditing, TKPROF, security)
+docs/phase6_report.pdf    Phase VI report (rule, auditing, TKPROF, security, feedback)
 database/setup/           Phase III SQL scripts 01-05 (PDB, user, tablespaces, archive log, verify)
 database/ddl/             Phase IV tables, constraints, indexes, views
-database/dml/             Phase IV staging load (SQLLoader), cleaning, loading
+database/dml/             Phase IV staging load (SQL*Loader), cleaning, loading
 database/tests/           Phase IV constraint, delete-rule and validation tests
-queries/                  Phase IV test queries; Phase VI traced workloads & security tests
-plsql/                    Phase V design answers (README.md), functions, procedures, packages, analytics & Phase VI triggers
-trace/                    Phase VI TKPROF formatted SQL trace reports (tx1_analytic_obs.prf, tx2_plsql_agg.prf)
-tests/                    Phase V test scripts (01-04) and recorded expected vs. actual results (_results.md)
-screenshots/              query output, EM Express, and Phase V/VI verification screenshots
+plsql/                    Phase V functions, procedures, package, analytics, runners, design answers
+plsql/triggers/           Phase VI holidays, audit log, rule function, triggers, safe search, access control
+tests/                    Phase V test scripts and recorded results (expected vs. actual)
+queries/                  Phase IV test queries; Phase VI traces, tests and audit log queries
+trace/                    Phase VI TKPROF output for the two traced transactions
+screenshots/              output of every script (p4_*, p5_*, p6_* = phase) and EM Express screenshots
 docs/research/            research_log.md
 docs/proposal/            proposal (max 2 pages)
 docs/presentation/        Phase 0 slides

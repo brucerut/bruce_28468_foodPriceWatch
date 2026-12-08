@@ -1,216 +1,23 @@
-SQL> 
-SQL> COLUMN pdb      FORMAT A28
-SQL> COLUMN username FORMAT A12
-SQL> SELECT SYS_CONTEXT('USERENV', 'CON_NAME') AS pdb, USER AS username,
-  2  	    TO_CHAR(SYSDATE, 'YYYY-MM-DD HH24:MI:SS') AS run_at
-  3  FROM   dual;
 
 PDB                          USERNAME     RUN_AT                                                                                                                                                        
 ---------------------------- ------------ -------------------                                                                                                                                           
-C_28468_BRUCE_PRICEWATCH_DB  BRUCE_ADMIN  2026-11-25 13:12:24                                                                                                                                           
+C_28468_BRUCE_PRICEWATCH_DB  BRUCE_ADMIN  2026-12-08 17:39:06                                                                                                                                           
 
-SQL> 
-SQL> -- The raw numbers use '.' as the decimal separator.
-SQL> ALTER SESSION SET NLS_NUMERIC_CHARACTERS = '.,';
 
 Session altered.
 
-SQL> 
-SQL> -- Re-runnable
-SQL> BEGIN
-  2    FOR t IN (SELECT table_name FROM user_tables
-  3  		 WHERE	table_name IN ('STG_PRICES_CLEAN', 'STG_MARKETS_CLEAN', 'STG_CLEAN_LOG')) LOOP
-  4  	 EXECUTE IMMEDIATE 'DROP TABLE ' || t.table_name || ' PURGE';
-  5    END LOOP;
-  6  END;
-  7  /
 
 PL/SQL procedure successfully completed.
 
-SQL> 
-SQL> WHENEVER SQLERROR EXIT FAILURE
-SQL> 
-SQL> CREATE TABLE stg_clean_log (
-  2    step_no	    NUMBER,
-  3    step	    VARCHAR2(120),
-  4    table_name   VARCHAR2(30),
-  5    rows_changed NUMBER,
-  6    logged_at    TIMESTAMP DEFAULT SYSTIMESTAMP
-  7  ) TABLESPACE pricewatch_data;
 
 Table created.
 
-SQL> 
-SQL> -- Working copies with typed columns added (filled in step 5)
-SQL> CREATE TABLE stg_prices_clean TABLESPACE pricewatch_data AS
-  2    SELECT s.*, CAST(NULL AS DATE)	AS obs_month,
-  3  		   CAST(NULL AS NUMBER) AS market_id_n,
-  4  		   CAST(NULL AS NUMBER) AS commodity_id_n,
-  5  		   CAST(NULL AS NUMBER) AS latitude_n,
-  6  		   CAST(NULL AS NUMBER) AS longitude_n,
-  7  		   CAST(NULL AS NUMBER) AS price_n,
-  8  		   CAST(NULL AS NUMBER) AS usdprice_n
-  9    FROM   stg_prices s;
 
 Table created.
 
-SQL> 
-SQL> CREATE TABLE stg_markets_clean TABLESPACE pricewatch_data AS
-  2    SELECT s.*, CAST(NULL AS NUMBER) AS market_id_n,
-  3  		   CAST(NULL AS NUMBER) AS latitude_n,
-  4  		   CAST(NULL AS NUMBER) AS longitude_n
-  5    FROM   stg_markets s;
 
 Table created.
 
-SQL> 
-SQL> DECLARE
-  2    n NUMBER;
-  3    PROCEDURE log_step(p_no NUMBER, p_step VARCHAR2, p_table VARCHAR2, p_rows NUMBER) IS
-  4    BEGIN
-  5  	 INSERT INTO stg_clean_log (step_no, step, table_name, rows_changed)
-  6  	 VALUES (p_no, p_step, p_table, p_rows);
-  7  	 DBMS_OUTPUT.PUT_LINE(RPAD(p_no || ' ' || p_step, 70) || RPAD(p_table, 20) || p_rows);
-  8    END;
-  9  
- 10    -- Step 3 helper: set every spelling of a name to its most frequent spelling.
- 11    -- Two spellings are "the same" when they match after lower-casing and
- 12    -- removing everything except letters and digits.
- 13    FUNCTION merge_variants(p_table VARCHAR2, p_col VARCHAR2) RETURN NUMBER IS
- 14    BEGIN
- 15  	 EXECUTE IMMEDIATE
- 16  	   'UPDATE ' || p_table || ' t SET ' || p_col || ' = (
- 17  	      SELECT canon FROM (
- 18  		SELECT v, FIRST_VALUE(v) OVER (PARTITION BY k ORDER BY cnt DESC, v) AS canon
- 19  		FROM  (SELECT ' || p_col || ' AS v,
- 20  			      LOWER(REGEXP_REPLACE(' || p_col || ', ''[^[:alnum:]]'', '''')) AS k,
- 21  			      COUNT(*) AS cnt
- 22  		       FROM ' || p_table || ' WHERE ' || p_col || ' IS NOT NULL
- 23  		       GROUP BY ' || p_col || ')) m
- 24  	      WHERE m.v = t.' || p_col || ')
- 25  	    WHERE ' || p_col || ' IN (
- 26  	      SELECT v FROM (
- 27  		SELECT v, FIRST_VALUE(v) OVER (PARTITION BY k ORDER BY cnt DESC, v) AS canon
- 28  		FROM  (SELECT ' || p_col || ' AS v,
- 29  			      LOWER(REGEXP_REPLACE(' || p_col || ', ''[^[:alnum:]]'', '''')) AS k,
- 30  			      COUNT(*) AS cnt
- 31  		       FROM ' || p_table || ' WHERE ' || p_col || ' IS NOT NULL
- 32  		       GROUP BY ' || p_col || '))
- 33  	      WHERE v <> canon)';
- 34  	 RETURN SQL%ROWCOUNT;
- 35    END;
- 36  BEGIN
- 37    -- 1. Trim leading/trailing spaces in every text column --------------------
- 38    UPDATE stg_prices_clean
- 39    SET    raw_date = TRIM(raw_date), admin1 = TRIM(admin1), admin2 = TRIM(admin2),
- 40  	      market = TRIM(market), market_id = TRIM(market_id), latitude = TRIM(latitude),
- 41  	      longitude = TRIM(longitude), category = TRIM(category), commodity = TRIM(commodity),
- 42  	      commodity_id = TRIM(commodity_id), unit = TRIM(unit), priceflag = TRIM(priceflag),
- 43  	      pricetype = TRIM(pricetype), currency = TRIM(currency), price = TRIM(price),
- 44  	      usdprice = TRIM(usdprice)
- 45    WHERE  raw_date <> TRIM(raw_date) OR admin1 <> TRIM(admin1) OR admin2 <> TRIM(admin2)
- 46  	   OR market <> TRIM(market) OR market_id <> TRIM(market_id) OR latitude <> TRIM(latitude)
- 47  	   OR longitude <> TRIM(longitude) OR category <> TRIM(category) OR commodity <> TRIM(commodity)
- 48  	   OR commodity_id <> TRIM(commodity_id) OR unit <> TRIM(unit) OR priceflag <> TRIM(priceflag)
- 49  	   OR pricetype <> TRIM(pricetype) OR currency <> TRIM(currency) OR price <> TRIM(price)
- 50  	   OR usdprice <> TRIM(usdprice);
- 51    log_step(1, 'Trim spaces', 'STG_PRICES_CLEAN', SQL%ROWCOUNT);
- 52  
- 53    UPDATE stg_markets_clean
- 54    SET    market_id = TRIM(market_id), market = TRIM(market), countryiso3 = TRIM(countryiso3),
- 55  	      admin1 = TRIM(admin1), admin2 = TRIM(admin2), latitude = TRIM(latitude), longitude = TRIM(longitude)
- 56    WHERE  market_id <> TRIM(market_id) OR market <> TRIM(market) OR countryiso3 <> TRIM(countryiso3)
- 57  	   OR admin1 <> TRIM(admin1) OR admin2 <> TRIM(admin2) OR latitude <> TRIM(latitude)
- 58  	   OR longitude <> TRIM(longitude);
- 59    log_step(1, 'Trim spaces', 'STG_MARKETS_CLEAN', SQL%ROWCOUNT);
- 60  
- 61    -- 2. Placeholder district "Administrative unit not available" ---------------
- 62    -- Gisenyi market (1063) is in Rubavu district. Hepfu (7285) has no prices and
- 63    -- no district we can confirm, so its district becomes NULL (MARKET.district_id
- 64    -- is nullable for exactly this case).
- 65    UPDATE stg_prices_clean SET admin2 = 'Rubavu'
- 66    WHERE  admin2 = 'Administrative unit not available' AND market_id = '1063';
- 67    log_step(2, 'Placeholder district -> Rubavu (Gisenyi)', 'STG_PRICES_CLEAN', SQL%ROWCOUNT);
- 68  
- 69    UPDATE stg_markets_clean SET admin2 = 'Rubavu'
- 70    WHERE  admin2 = 'Administrative unit not available' AND market_id = '1063';
- 71    log_step(2, 'Placeholder district -> Rubavu (Gisenyi)', 'STG_MARKETS_CLEAN', SQL%ROWCOUNT);
- 72  
- 73    UPDATE stg_markets_clean SET admin2 = NULL
- 74    WHERE  admin2 = 'Administrative unit not available';
- 75    log_step(2, 'Placeholder district -> NULL (unknown)', 'STG_MARKETS_CLEAN', SQL%ROWCOUNT);
- 76  
- 77    -- 3. Merge spelling variants of the same name -------------------------------
- 78    n := merge_variants('stg_prices_clean', 'admin1')
- 79  	  + merge_variants('stg_prices_clean', 'admin2')
- 80  	  + merge_variants('stg_prices_clean', 'market')
- 81  	  + merge_variants('stg_prices_clean', 'category')
- 82  	  + merge_variants('stg_prices_clean', 'commodity')
- 83  	  + merge_variants('stg_prices_clean', 'unit')
- 84  	  + merge_variants('stg_prices_clean', 'pricetype');
- 85    log_step(3, 'Merge spelling variants (7 name columns)', 'STG_PRICES_CLEAN', n);
- 86  
- 87    n := merge_variants('stg_markets_clean', 'admin1')
- 88  	  + merge_variants('stg_markets_clean', 'admin2')
- 89  	  + merge_variants('stg_markets_clean', 'market');
- 90    log_step(3, 'Merge spelling variants (3 name columns)', 'STG_MARKETS_CLEAN', n);
- 91  
- 92    -- 4. Constant columns are not loaded (checked here, dropped in 07) ----------
- 93    SELECT COUNT(*) INTO n FROM stg_prices_clean WHERE currency <> 'RWF';
- 94    log_step(4, 'Rows where currency is not RWF (column dropped)', 'STG_PRICES_CLEAN', n);
- 95    SELECT COUNT(*) INTO n FROM stg_markets_clean WHERE countryiso3 <> 'RWA';
- 96    log_step(4, 'Rows where countryiso3 is not RWA (column dropped)', 'STG_MARKETS_CLEAN', n);
- 97  
- 98    -- 5. Convert text to DATE and NUMBER ----------------------------------------
- 99    SELECT COUNT(*) INTO n FROM stg_prices_clean
-100    WHERE  VALIDATE_CONVERSION(raw_date AS DATE, 'YYYY-MM-DD') = 0
-101  	   OR VALIDATE_CONVERSION(market_id AS NUMBER) = 0 OR VALIDATE_CONVERSION(commodity_id AS NUMBER) = 0
-102  	   OR VALIDATE_CONVERSION(latitude AS NUMBER) = 0  OR VALIDATE_CONVERSION(longitude AS NUMBER) = 0
-103  	   OR VALIDATE_CONVERSION(price AS NUMBER) = 0	   OR VALIDATE_CONVERSION(usdprice AS NUMBER) = 0;
-104    log_step(5, 'Rows that would fail type conversion', 'STG_PRICES_CLEAN', n);
-105  
-106    UPDATE stg_prices_clean
-107    SET    obs_month      = TRUNC(TO_DATE(raw_date, 'YYYY-MM-DD'), 'MM'),
-108  	      market_id_n    = TO_NUMBER(market_id),
-109  	      commodity_id_n = TO_NUMBER(commodity_id),
-110  	      latitude_n     = TO_NUMBER(latitude),
-111  	      longitude_n    = TO_NUMBER(longitude),
-112  	      price_n	     = TO_NUMBER(price),
-113  	      usdprice_n     = TO_NUMBER(usdprice);
-114    log_step(5, 'Converted date (-> first of month) and numbers', 'STG_PRICES_CLEAN', SQL%ROWCOUNT);
-115  
-116    SELECT COUNT(*) INTO n FROM stg_markets_clean
-117    WHERE  VALIDATE_CONVERSION(market_id AS NUMBER) = 0
-118  	   OR VALIDATE_CONVERSION(latitude AS NUMBER) = 0 OR VALIDATE_CONVERSION(longitude AS NUMBER) = 0;
-119    log_step(5, 'Rows that would fail type conversion', 'STG_MARKETS_CLEAN', n);
-120  
-121    UPDATE stg_markets_clean
-122    SET    market_id_n = TO_NUMBER(market_id),
-123  	      latitude_n  = TO_NUMBER(latitude),
-124  	      longitude_n = TO_NUMBER(longitude);
-125    log_step(5, 'Converted numbers', 'STG_MARKETS_CLEAN', SQL%ROWCOUNT);
-126  
-127    -- 6. Remove duplicates (same market, commodity, price type and month) -------
-128    DELETE FROM stg_prices_clean
-129    WHERE  ROWID NOT IN (SELECT MIN(ROWID) FROM stg_prices_clean
-130  			    GROUP BY market_id_n, commodity_id_n, pricetype, obs_month);
-131    log_step(6, 'Duplicate natural keys removed', 'STG_PRICES_CLEAN', SQL%ROWCOUNT);
-132  
-133    DELETE FROM stg_markets_clean
-134    WHERE  ROWID NOT IN (SELECT MIN(ROWID) FROM stg_markets_clean GROUP BY market_id_n);
-135    log_step(6, 'Duplicate market ids removed', 'STG_MARKETS_CLEAN', SQL%ROWCOUNT);
-136  
-137    -- 7. Remove rows with a missing or non-positive price -----------------------
-138    DELETE FROM stg_prices_clean WHERE price_n IS NULL OR price_n <= 0;
-139    log_step(7, 'Rows with missing or non-positive price removed', 'STG_PRICES_CLEAN', SQL%ROWCOUNT);
-140  
-141    -- 8. Two-value flags (not changed here; split into two rows in 07) ----------
-142    SELECT COUNT(*) INTO n FROM stg_prices_clean WHERE INSTR(priceflag, ',') > 0;
-143    log_step(8, 'Rows with two flags "actual,aggregate" (split in 07)', 'STG_PRICES_CLEAN', n);
-144  
-145    COMMIT;
-146  END;
-147  /
 1 Trim spaces                                                         STG_PRICES_CLEAN    0                                                                                                             
 1 Trim spaces                                                         STG_MARKETS_CLEAN   0                                                                                                             
 2 Placeholder district -> Rubavu (Gisenyi)                            STG_PRICES_CLEAN    2246                                                                                                          
@@ -231,13 +38,6 @@ SQL> DECLARE
 
 PL/SQL procedure successfully completed.
 
-SQL> 
-SQL> WHENEVER SQLERROR CONTINUE
-SQL> 
-SQL> -- The cleaning log
-SQL> COLUMN step       FORMAT A55
-SQL> COLUMN table_name FORMAT A18
-SQL> SELECT step_no, step, table_name, rows_changed FROM stg_clean_log ORDER BY step_no, logged_at;
 
    STEP_NO STEP                                                    TABLE_NAME         ROWS_CHANGED                                                                                                      
 ---------- ------------------------------------------------------- ------------------ ------------                                                                                                      
@@ -261,24 +61,14 @@ SQL> SELECT step_no, step, table_name, rows_changed FROM stg_clean_log ORDER BY 
 
 17 rows selected.
 
-SQL> 
-SQL> -- Rows before and after cleaning
-SQL> SELECT 'prices'  AS data, (SELECT COUNT(*) FROM stg_prices)  AS staged, (SELECT COUNT(*) FROM stg_prices_clean)  AS cleaned FROM dual
-  2  UNION ALL
-  3  SELECT 'markets', (SELECT COUNT(*) FROM stg_markets), (SELECT COUNT(*) FROM stg_markets_clean) FROM dual;
 
 DATA        STAGED    CLEANED                                                                                                                                                                           
 ------- ---------- ----------                                                                                                                                                                           
 prices      157793     157793                                                                                                                                                                           
 markets        320        320                                                                                                                                                                           
 
-SQL> 
-SQL> -- No placeholder district left
-SQL> SELECT COUNT(*) AS placeholder_rows_left FROM stg_prices_clean WHERE admin2 = 'Administrative unit not available';
 
 PLACEHOLDER_ROWS_LEFT                                                                                                                                                                                   
 ---------------------                                                                                                                                                                                   
                     0                                                                                                                                                                                   
 
-SQL> 
-SQL> SPOOL OFF

@@ -1,0 +1,24 @@
+
+PDB                          USERNAME     RUN_AT                                                                                                                                                        
+---------------------------- ------------ -------------------                                                                                                                                           
+C_28468_BRUCE_PRICEWATCH_DB  BRUCE_ADMIN  2026-12-08 17:29:34                                                                                                                                           
+
+OBS_BEFORE                                                                                                                                                                                              
+----------                                                                                                                                                                                              
+    157793                                                                                                                                                                                              
+
+
+ALERT_BEFORE                                                                                                                                                                                            
+------------                                                                                                                                                                                            
+           0                                                                                                                                                                                            
+
+Step 1  recorded observation 157815 (INSERTED), 1 alert(s) created; observations now 157794                                                                                                             
+Step 2  failed as expected: ORA-20012: Price (RWF) must be strictly greater than 0.                                                                                                                     
+the procedure undid only its own work (SAVEPOINT); observations still 157794                                                                                                                            
+Step 3  caller executed ROLLBACK for the whole unit of work                                                                                                                                             
+
+CHECK_NAME                         BEFORE      AFTER RESU                                                                                                                                               
+------------------------------ ---------- ---------- ----                                                                                                                                               
+price_observation rows             157793     157793 PASS                                                                                                                                               
+price_alert rows                        0          0 PASS                                                                                                                                               
+total of all prices (RWF)       260483512  260483512 PASS                                                                                                                                               
