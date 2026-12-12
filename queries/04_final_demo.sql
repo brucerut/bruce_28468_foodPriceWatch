@@ -65,12 +65,19 @@ DECLARE
   v_id      NUMBER;
   v_mode    VARCHAR2(20);
 BEGIN
+  -- On a weekend the rule allows the change, so the demo checks it against next Monday instead
+  IF TO_CHAR(SYSDATE, 'DY', 'NLS_DATE_LANGUAGE=ENGLISH') IN ('SAT', 'SUN') THEN
+    pkg_rule_clock.set_test_date(TRUNC(SYSDATE, 'IW') + 7);
+    DBMS_OUTPUT.PUT_LINE('Today is a weekend day, so the rule is checked against next Monday (test date, this session only)');
+  END IF;
   sp_record_price(2374, 51, 1, DATE '2026-09-01', 650, v_counter, v_id, v_mode);
-  DBMS_OUTPUT.PUT_LINE('allowed (today is a weekend day that is not a holiday)');
+  DBMS_OUTPUT.PUT_LINE('allowed (the rule date is a weekend day that is not a holiday)');
 EXCEPTION
   WHEN OTHERS THEN DBMS_OUTPUT.PUT_LINE(SQLERRM);
 END;
 /
+ROLLBACK;
+EXEC pkg_rule_clock.clear_test_date
 PROMPT The attempt, still in the audit log:
 SELECT audit_id, username, TO_CHAR(action_date, 'YYYY-MM-DD HH24:MI:SS') AS action_at,
        table_name, operation, result, message

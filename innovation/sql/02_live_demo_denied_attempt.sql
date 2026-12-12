@@ -33,3 +33,6 @@ EXCEPTION
     DBMS_OUTPUT.PUT_LINE('DENIED: ' || SQLERRM);
 END;
 /
+-- On a weekend the insert is allowed; undo it so the demo never changes the prices
+-- (for a weekend demo use step 4 of queries/04_final_demo.sql instead)
+ROLLBACK;

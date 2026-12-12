@@ -43,6 +43,8 @@ Power BI Desktop ──(Oracle connector, Import mode)──► localhost:1521/c
 2. On a weekday, run `sqlplus /nolog @innovation/sql/02_live_demo_denied_attempt.sql`. The clerk `PW_CLERK` tries to record a price; the Phase VI trigger denies it with `ORA-20100` and writes the attempt to the audit log.
 3. Press **Refresh** in Power BI. *Denied Attempts* goes from 13 to 14, and the `PW_CLERK` row goes from 2 to 3.
 
+On a weekend the rule allows the clerk's insert, so the script rolls it back and nothing is denied. Run `queries/04_final_demo.sql` instead: its step 4 checks the rule against next Monday (an owner-only, session-only test date), the insert is denied, and *Denied Attempts* goes up by 1 for `BRUCE_ADMIN` after **Refresh**.
+
 ## Measures (DAX)
 
 | Measure | Formula |
