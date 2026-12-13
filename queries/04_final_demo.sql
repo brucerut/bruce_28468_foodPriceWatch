@@ -16,6 +16,7 @@
 --              (asks for the bruce_admin password; it is not stored here)
 -- =============================================================================
 SET VERIFY OFF
+ACCEPT admin_pw CHAR PROMPT 'Password for bruce_admin: ' HIDE
 CONNECT bruce_admin/&&admin_pw@//localhost:1521/c_28468_bruce_pricewatch_db
 SET SERVEROUTPUT ON
 SET LINESIZE 200 PAGESIZE 100 FEEDBACK OFF

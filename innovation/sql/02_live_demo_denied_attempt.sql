@@ -17,6 +17,7 @@
 --              (asks for the pw_clerk password; it is not stored here)
 -- =============================================================================
 SET VERIFY OFF
+ACCEPT user_pw CHAR PROMPT 'Password for pw_clerk / pw_analyst: ' HIDE
 CONNECT pw_clerk/&&user_pw@//localhost:1521/c_28468_bruce_pricewatch_db
 SET SERVEROUTPUT ON
 DECLARE

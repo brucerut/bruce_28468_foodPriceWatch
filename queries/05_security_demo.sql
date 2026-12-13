@@ -13,6 +13,8 @@
 --              (asks for the bruce_admin and test-user passwords; not stored here)
 -- =============================================================================
 SET VERIFY OFF FEEDBACK OFF
+ACCEPT user_pw CHAR PROMPT 'Password for pw_clerk / pw_analyst: ' HIDE
+ACCEPT admin_pw CHAR PROMPT 'Password for bruce_admin: ' HIDE
 PROMPT
 PROMPT ===== 1. Access control: clerk PW_CLERK cannot touch the tables directly
 CONNECT pw_clerk/&&user_pw@//localhost:1521/c_28468_bruce_pricewatch_db
